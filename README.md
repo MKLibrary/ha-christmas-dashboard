@@ -58,6 +58,10 @@ It rewrites the picture between the `scene:begin` and `scene:end` comments in `d
 
 The chips play three Radio Browser stations: 181.FM Christmas Classics, SomaFM Christmas Lounge and Classical Christmas FM. To use another, find its station UUID on [radio-browser.info](https://www.radio-browser.info/) and put it in the chip's `station:` field. Sonos goes idle on Ogg/Opus streams, so pick MP3 or AAC stations.
 
+## Standards
+
+Every file follows Home Assistant's [YAML style guide](https://contributors.home-assistant.io/writing/reference/yaml/), and the packages pass Home Assistant's configuration check on 2026.11.3. Both run on every push and pull request.
+
 ## Contributing
 
 Ideas, fixes and new scenes are welcome. Open an issue to report a problem or suggest something, or send a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).

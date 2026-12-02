@@ -1,0 +1,40 @@
+name: "Check"
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    name: "YAML style"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Home Assistant YAML style guide"
+        run: python3 scripts/ha_yaml_style.py --check
+
+  config:
+    name: "Home Assistant configuration check"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Build a test config with the packages and stand-in plugs"
+        run: |
+          mkdir -p ha/packages
+          cp packages/*.yaml ha/packages/
+          cp tests/stub_plugs.yaml ha/packages/zz_stub_plugs.yaml
+          printf 'homeassistant:\n  packages: !include_dir_named packages\n' > ha/configuration.yaml
+      - name: "Run check_config on Home Assistant 2026.11.3"
+        run: |
+          docker run --rm -v "$PWD/ha:/config" ghcr.io/home-assistant/home-assistant:2026.11.3 \
+            python -m homeassistant --script check_config -c /config | tee check.log
+          if grep -qiE "invalid config|failed config|error" check.log; then exit 1; fi

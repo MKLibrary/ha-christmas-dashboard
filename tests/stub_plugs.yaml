@@ -1,0 +1,90 @@
+# Stand-in plugs for the configuration check in CI: four switches with power and energy sensors.
+
+input_boolean:
+  tl:
+  tr:
+  ti:
+  rl:
+template:
+  - switch:
+      - name: "Tree Left"
+        unique_id: stub_tl
+        state: "{{ is_state('input_boolean.tl', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.tl
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.tl
+      - name: "Tree Right"
+        unique_id: stub_tr
+        state: "{{ is_state('input_boolean.tr', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.tr
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.tr
+      - name: "Tree Indoor"
+        unique_id: stub_ti
+        state: "{{ is_state('input_boolean.ti', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.ti
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.ti
+      - name: "Roofline Lights"
+        unique_id: stub_rl
+        state: "{{ is_state('input_boolean.rl', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.rl
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.rl
+  - sensor:
+      - name: "Tree Left Power"
+        unit_of_measurement: "W"
+        device_class: power
+        state: "{{ 5.5 if is_state('input_boolean.tl', 'on') else 0 }}"
+      - name: "Tree Right Power"
+        unit_of_measurement: "W"
+        device_class: power
+        state: "{{ 5.5 if is_state('input_boolean.tr', 'on') else 0 }}"
+      - name: "Tree Indoor Power"
+        unit_of_measurement: "W"
+        device_class: power
+        state: "{{ 4.4 if is_state('input_boolean.ti', 'on') else 0 }}"
+      - name: "Roofline Lights Power"
+        unit_of_measurement: "W"
+        device_class: power
+        state: "{{ 9.1 if is_state('input_boolean.rl', 'on') else 0 }}"
+      - name: "Tree Left Energy"
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state_class: total_increasing
+        state: "1.0"
+      - name: "Tree Right Energy"
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state_class: total_increasing
+        state: "1.0"
+      - name: "Tree Indoor Energy"
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state_class: total_increasing
+        state: "1.0"
+      - name: "Roofline Lights Energy"
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state_class: total_increasing
+        state: "1.0"

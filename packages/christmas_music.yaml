@@ -10,15 +10,15 @@
 
 input_select:
   christmas_speaker:
-    name: Christmas speaker
+    name: "Christmas speaker"
     icon: mdi:speaker
     options:
-      - Speaker 1
-      - Speaker 2
+      - "Speaker 1"
+      - "Speaker 2"
 
 script:
   christmas_music:
-    alias: Christmas music
+    alias: "Christmas music"
     description: >-
       Plays a Radio Browser station on the speaker chosen in input_select.christmas_speaker.
       Sets the volume to 25% only when the speaker is not already playing.
@@ -26,20 +26,19 @@ script:
     mode: restart
     fields:
       station:
-        name: Station
-        description: Radio Browser station UUID
+        name: "Station"
+        description: "Radio Browser station UUID"
         required: true
-        example: 96301ea7-0601-11e8-ae97-52543be04c81
+        example: "96301ea7-0601-11e8-ae97-52543be04c81"
         selector:
-          text: {}
+          text:
     sequence:
       - variables:
           player: >-
             {{ 'media_player.christmas_speaker_1' if is_state('input_select.christmas_speaker', 'Speaker 1')
                else 'media_player.christmas_speaker_2' }}
       - if:
-          - condition: template
-            value_template: "{{ not is_state(player, 'playing') }}"
+          - "{{ not is_state(player, 'playing') }}"
         then:
           - action: media_player.volume_set
             target:

@@ -1,7 +1,7 @@
 # Christmas energy view using only cards that ship with Home Assistant.
 # https://github.com/MKLibrary/ha-christmas-dashboard
 # Dashboard > Edit > + (new view) > three dots > Edit in YAML, then paste.
-title: Christmas
+title: "Christmas"
 path: christmas
 icon: mdi:pine-tree
 type: sections
@@ -10,14 +10,14 @@ sections:
   - type: grid
     cards:
       - type: heading
-        heading: Season so far
+        heading: "Season so far"
         icon: mdi:string-lights
       - type: tile
         entity: sensor.christmas_energy_cost
-        name: Cost
+        name: "Cost"
       - type: tile
         entity: sensor.christmas_energy_total
-        name: Energy
+        name: "Energy"
       - type: markdown
         content: >
           {% if has_value('sensor.christmas_energy_total') %}
@@ -31,60 +31,60 @@ sections:
           {% else %}Waiting for the first reading.{% endif %}
       - type: tile
         entity: input_number.christmas_electricity_rate
-        name: Rate
+        name: "Rate"
   - type: grid
     cards:
       - type: heading
-        heading: Lights
+        heading: "Lights"
         icon: mdi:pine-tree
       - type: tile
         entity: switch.tree_left
-        name: Left
+        name: "Left"
         features:
           - type: toggle
       - type: tile
         entity: sensor.tree_left_power
-        name: Left watts
+        name: "Left watts"
       - type: tile
         entity: switch.tree_right
-        name: Right
+        name: "Right"
         features:
           - type: toggle
       - type: tile
         entity: sensor.tree_right_power
-        name: Right watts
+        name: "Right watts"
       - type: tile
         entity: switch.tree_indoor
-        name: Indoor
+        name: "Indoor"
         features:
           - type: toggle
       - type: tile
         entity: sensor.tree_indoor_power
-        name: Indoor watts
+        name: "Indoor watts"
       - type: tile
         entity: switch.roofline_lights
-        name: Roofline
+        name: "Roofline"
         features:
           - type: toggle
       - type: tile
         entity: sensor.roofline_lights_power
-        name: Roofline watts
+        name: "Roofline watts"
   - type: grid
     cards:
       - type: history-graph
-        title: Power, last 24 hours
+        title: "Power, last 24 hours"
         hours_to_show: 24
         entities:
           - entity: sensor.tree_left_power
-            name: Left
+            name: "Left"
           - entity: sensor.tree_right_power
-            name: Right
+            name: "Right"
           - entity: sensor.tree_indoor_power
-            name: Indoor
+            name: "Indoor"
           - entity: sensor.roofline_lights_power
-            name: Roofline
+            name: "Roofline"
       - type: statistics-graph
-        title: kWh per day
+        title: "kWh per day"
         chart_type: bar
         period: day
         days_to_show: 30
@@ -92,10 +92,10 @@ sections:
           - change
         entities:
           - entity: sensor.christmas_energy_tree_left
-            name: Left
+            name: "Left"
           - entity: sensor.christmas_energy_tree_right
-            name: Right
+            name: "Right"
           - entity: sensor.christmas_energy_tree_indoor
-            name: Indoor
+            name: "Indoor"
           - entity: sensor.christmas_energy_roofline
-            name: Roofline
+            name: "Roofline"

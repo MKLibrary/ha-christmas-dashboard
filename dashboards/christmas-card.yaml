@@ -68,7 +68,7 @@ cards:
   - type: horizontal-stack
     cards:
       - type: custom:mushroom-template-card
-        primary: All on
+        primary: "All on"
         icon: mdi:string-lights
         icon_color: green
         layout: vertical
@@ -76,7 +76,11 @@ cards:
           action: perform-action
           perform_action: switch.turn_on
           target:
-            entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+            entity_id:
+              - switch.tree_left
+              - switch.tree_right
+              - switch.tree_indoor
+              - switch.roofline_lights
         card_mod:
           style: |
             ha-card {
@@ -85,7 +89,7 @@ cards:
               border-radius: 12px;
             }
       - type: custom:mushroom-template-card
-        primary: All off
+        primary: "All off"
         icon: mdi:string-lights-off
         icon_color: red
         layout: vertical
@@ -93,7 +97,11 @@ cards:
           action: perform-action
           perform_action: switch.turn_off
           target:
-            entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+            entity_id:
+              - switch.tree_left
+              - switch.tree_right
+              - switch.tree_indoor
+              - switch.roofline_lights
         card_mod:
           style: |
             ha-card {
@@ -107,7 +115,7 @@ cards:
     cards:
       - type: custom:mushroom-template-card
         entity: switch.tree_left
-        primary: Left
+        primary: "Left"
         secondary: >
           {% set s = states('switch.tree_left') %}{% set w = 'sensor.tree_left_power' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
@@ -131,7 +139,7 @@ cards:
             }
       - type: custom:mushroom-template-card
         entity: switch.tree_right
-        primary: Right
+        primary: "Right"
         secondary: >
           {% set s = states('switch.tree_right') %}{% set w = 'sensor.tree_right_power' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
@@ -151,7 +159,7 @@ cards:
     cards:
       - type: custom:mushroom-template-card
         entity: switch.tree_indoor
-        primary: Indoor
+        primary: "Indoor"
         secondary: >
           {% set s = states('switch.tree_indoor') %}{% set w = 'sensor.tree_indoor_power' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
@@ -169,7 +177,7 @@ cards:
         card_mod: *tile_style
       - type: custom:mushroom-template-card
         entity: switch.roofline_lights
-        primary: Roofline
+        primary: "Roofline"
         secondary: >
           {% set s = states('switch.roofline_lights') %}{% set w = 'sensor.roofline_lights_power' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
@@ -284,30 +292,30 @@ cards:
     stacked: true
     header:
       show: true
-      title: kWh per night (14 days)
+      title: "kWh per night (14 days)"
       show_states: false
     series:
       - entity: sensor.christmas_energy_tree_left
-        name: Left
+        name: "Left"
         type: column
-        color: '#43A047'
+        color: "#43A047"
         group_by: &daily
           func: diff
           duration: 1d
       - entity: sensor.christmas_energy_tree_right
-        name: Right
+        name: "Right"
         type: column
-        color: '#E53935'
+        color: "#E53935"
         group_by: *daily
       - entity: sensor.christmas_energy_tree_indoor
-        name: Indoor
+        name: "Indoor"
         type: column
-        color: '#FFB300'
+        color: "#FFB300"
         group_by: *daily
       - entity: sensor.christmas_energy_roofline
-        name: Roofline
+        name: "Roofline"
         type: column
-        color: '#1E88E5'
+        color: "#1E88E5"
         group_by: *daily
     yaxis:
       - min: 0
@@ -324,32 +332,32 @@ cards:
     graph_span: 24h
     header:
       show: true
-      title: Power now (24 h)
+      title: "Power now (24 h)"
       show_states: true
       colorize_states: true
     series:
       - entity: sensor.tree_left_power
-        name: Left
+        name: "Left"
         type: area
-        color: '#43A047'
+        color: "#43A047"
         opacity: 0.3
         stroke_width: 2
       - entity: sensor.tree_right_power
-        name: Right
+        name: "Right"
         type: area
-        color: '#E53935'
+        color: "#E53935"
         opacity: 0.3
         stroke_width: 2
       - entity: sensor.tree_indoor_power
-        name: Indoor
+        name: "Indoor"
         type: area
-        color: '#FFB300'
+        color: "#FFB300"
         opacity: 0.3
         stroke_width: 2
       - entity: sensor.roofline_lights_power
-        name: Roofline
+        name: "Roofline"
         type: area
-        color: '#1E88E5'
+        color: "#1E88E5"
         opacity: 0.3
         stroke_width: 2
     yaxis:

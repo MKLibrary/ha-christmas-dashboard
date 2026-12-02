@@ -17,12 +17,12 @@
 
 input_number:
   christmas_electricity_rate:
-    name: Christmas electricity rate
+    name: "Christmas electricity rate"
     min: 0
     max: 1
     step: 0.0001
     mode: box
-    unit_of_measurement: USD/kWh
+    unit_of_measurement: "USD/kWh"
 
 # No cycle: each meter keeps adding until the November 1 automation zeroes it.
 utility_meter:
@@ -41,9 +41,9 @@ utility_meter:
 
 template:
   - sensor:
-      - name: Christmas Energy Total
+      - name: "Christmas Energy Total"
         unique_id: christmas_energy_total
-        unit_of_measurement: kWh
+        unit_of_measurement: "kWh"
         device_class: energy
         state_class: total
         availability: >
@@ -56,9 +56,9 @@ template:
               + states('sensor.christmas_energy_tree_right') | float
               + states('sensor.christmas_energy_tree_indoor') | float
               + states('sensor.christmas_energy_roofline') | float) | round(3) }}
-      - name: Christmas Energy Cost
+      - name: "Christmas Energy Cost"
         unique_id: christmas_energy_cost
-        unit_of_measurement: USD
+        unit_of_measurement: "USD"
         device_class: monetary
         state_class: total
         availability: >
@@ -70,9 +70,8 @@ template:
 
 automation:
   - id: christmas_lights_schedule
-    alias: Christmas Lights Schedule
-    description: On 4 pm to 8 am. Re-applies the right state after a restart.
-    mode: single
+    alias: "Christmas Lights Schedule"
+    description: "On 4 pm to 8 am. Re-applies the right state after a restart."
     triggers:
       - trigger: time
         at: "16:00:00"
@@ -89,21 +88,32 @@ automation:
             sequence:
               - action: switch.turn_on
                 target:
-                  entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+                  entity_id:
+                    - switch.tree_left
+                    - switch.tree_right
+                    - switch.tree_indoor
+                    - switch.roofline_lights
         default:
           - action: switch.turn_off
             target:
-              entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+              entity_id:
+                - switch.tree_left
+                - switch.tree_right
+                - switch.tree_indoor
+                - switch.roofline_lights
 
   - id: christmas_lights_power_check
-    alias: Christmas Lights Power Check
-    description: Notify when a plug is on but draws under 1 W, or is offline at 4:05 pm.
-    mode: single
+    alias: "Christmas Lights Power Check"
+    description: "Notify when a plug is on but draws under 1 W, or is offline at 4:05 pm."
     triggers:
       - trigger: time
         at: "16:05:00"
       - trigger: numeric_state
-        entity_id: [sensor.tree_left_power, sensor.tree_right_power, sensor.tree_indoor_power, sensor.roofline_lights_power]
+        entity_id:
+          - sensor.tree_left_power
+          - sensor.tree_right_power
+          - sensor.tree_indoor_power
+          - sensor.roofline_lights_power
         below: 1
         for: "00:05:00"
     conditions:
@@ -125,44 +135,44 @@ automation:
         value_template: "{{ problems | trim | length > 0 }}"
       - action: notify.mobile_app_your_phone
         data:
-          title: Christmas lights need a look
+          title: "Christmas lights need a look"
           message: "{{ problems | trim }}."
 
   - id: christmas_lights_season_end
-    alias: Christmas Lights Season End
-    description: January 6 at 10 am. Lights off, schedule disabled, total sent.
-    mode: single
+    alias: "Christmas Lights Season End"
+    description: "January 6 at 10 am. Lights off, schedule disabled, total sent."
     triggers:
       - trigger: time
         at: "10:00:00"
     conditions:
-      - condition: template
-        value_template: "{{ now().month == 1 and now().day == 6 }}"
+      - "{{ now().month == 1 and now().day == 6 }}"
     actions:
       - action: automation.turn_off
         target:
           entity_id: automation.christmas_lights_schedule
       - action: switch.turn_off
         target:
-          entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+          entity_id:
+            - switch.tree_left
+            - switch.tree_right
+            - switch.tree_indoor
+            - switch.roofline_lights
       - action: notify.mobile_app_your_phone
         data:
-          title: Christmas lights season over
+          title: "Christmas lights season over"
           message: >
             {% if has_value('sensor.christmas_energy_total') and has_value('sensor.christmas_energy_cost') %}Season
             total: {{ states('sensor.christmas_energy_total') | float | round(1) }} kWh,
             ${{ '%.2f' | format(states('sensor.christmas_energy_cost') | float) }}.{% else %}Schedule disabled.{% endif %}
 
   - id: christmas_energy_reset
-    alias: Christmas Energy Reset
-    description: November 1. Zero the meters. Turn the schedule on yourself when the lights go up.
-    mode: single
+    alias: "Christmas Energy Reset"
+    description: "November 1. Zero the meters. Turn the schedule on yourself when the lights go up."
     triggers:
       - trigger: time
         at: "10:00:00"
     conditions:
-      - condition: template
-        value_template: "{{ now().month == 11 and now().day == 1 }}"
+      - "{{ now().month == 11 and now().day == 1 }}"
     actions:
       - action: utility_meter.calibrate
         target:
