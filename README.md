@@ -19,6 +19,7 @@ The full guide, with a cost calculator and the step-by-step setup, is on MK Libr
 | `dashboards/christmas-card.yaml` | A single card with the countdown, tiles, schedule, cost and charts, for an existing dashboard |
 | `dashboards/christmas-built-in-cards.yaml` | A view that uses only cards built into Home Assistant, no HACS needed |
 | `scripts/christmas_scene.py` | Draws the header scene and writes it into `dashboards/christmas.yaml` |
+| `PROMPT.md` | A prompt for Claude or ChatGPT to rewrite the files for your plugs |
 
 ## What You Need
 
@@ -36,7 +37,7 @@ The full guide, with a cost calculator and the step-by-step setup, is on MK Libr
      packages: !include_dir_named packages
    ```
 2. **Copy the package** `packages/christmas_energy.yaml` into `/config/packages/` (and `christmas_music.yaml` if you want music).
-3. **Rename the entities** to match your plugs. Each package lists them at the top. With fewer displays, delete their lines everywhere, including the totals and lists. The [prompt in the guide](https://www.mklibrary.com/how-to-measure-christmas-lights-cost/) has Claude or ChatGPT do the renaming for you.
+3. **Rename the entities** to match your plugs. Each package lists them at the top. With fewer displays, delete their lines everywhere, including the totals and lists. [PROMPT.md](PROMPT.md) has a fill-in prompt for Claude or ChatGPT to do the renaming for you.
 4. Run **Developer tools > YAML > Check configuration**, then restart.
 5. Set **Christmas Electricity Rate** to your price per kWh, such as 0.1817. The cost stays unavailable until you do.
 6. **Add the font** for the full dashboard: Settings > Dashboards > three dots > Resources > Add resource, URL `https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap`, type Stylesheet. The Resources menu appears once Advanced mode is on in your user profile.
