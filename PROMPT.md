@@ -4,8 +4,18 @@ An AI assistant can rename everything in these files for your plugs, drop the di
 
 1. **Find your entity IDs.** In Home Assistant, open Settings > Devices & services > Entities and search for each plug. You need its switch, its power sensor in watts and its energy sensor in kWh. Your phone's notify action is under Developer tools > Actions; type `notify.` to list them.
 2. **Start a chat** with Claude or ChatGPT and paste the prompt below with the brackets filled in.
-3. **Paste the files under the prompt:** `packages/christmas_energy.yaml`, the dashboard you want, and `packages/christmas_music.yaml` if you want music. Open each file on GitHub and use the copy button, or pass the assistant the repo link if it can read web pages.
+3. **Give it the files.** Paste the package, the dashboard you want and the music package if you want music under the prompt, or, if the assistant can read web pages, give it the plain-text links below.
 4. **Read what comes back before you save it.** Check that every entity ID matches one of yours, then run Developer tools > YAML > Check configuration before you restart.
+
+## The Files as Plain Text
+
+These links return just the file, with nothing around it, which is the easiest form for an assistant to read.
+
+- Package: meters, cost, schedule, alerts: https://raw.githubusercontent.com/MKLibrary/ha-christmas-dashboard/main/packages/christmas_energy.yaml
+- Music package (optional): https://raw.githubusercontent.com/MKLibrary/ha-christmas-dashboard/main/packages/christmas_music.yaml
+- Full dashboard: https://raw.githubusercontent.com/MKLibrary/ha-christmas-dashboard/main/dashboards/christmas.yaml
+- One-card dashboard: https://raw.githubusercontent.com/MKLibrary/ha-christmas-dashboard/main/dashboards/christmas-card.yaml
+- Built-in cards view: https://raw.githubusercontent.com/MKLibrary/ha-christmas-dashboard/main/dashboards/christmas-built-in-cards.yaml
 
 ## The Prompt
 

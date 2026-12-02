@@ -13,13 +13,13 @@ The full guide, with a cost calculator and the step-by-step setup, is on MK Libr
 
 | File | What it does |
 |---|---|
-| `packages/christmas_energy.yaml` | Season meters for each plug, your electric rate, total kWh and cost, a 4 pm to 8 am schedule, an alert when a display is on but drawing nothing or its plug is offline, the January 6 season end, and the November 1 reset |
-| `packages/christmas_music.yaml` | Optional. A speaker picker and a script that plays a Radio Browser station on it |
-| `dashboards/christmas.yaml` | The full dashboard: scene, snow, countdown, tiles, schedule, music, advent calendar, energy and charts |
-| `dashboards/christmas-card.yaml` | A single card with the countdown, tiles, schedule, cost and charts, for an existing dashboard |
-| `dashboards/christmas-built-in-cards.yaml` | A view that uses only cards built into Home Assistant, no HACS needed |
-| `scripts/christmas_scene.py` | Draws the header scene and writes it into `dashboards/christmas.yaml` |
-| `PROMPT.md` | A prompt for Claude or ChatGPT to rewrite the files for your plugs |
+| [`packages/christmas_energy.yaml`](packages/christmas_energy.yaml) | Season meters for each plug, your electric rate, total kWh and cost, a 4 pm to 8 am schedule, an alert when a display is on but drawing nothing or its plug is offline, the January 6 season end, and the November 1 reset |
+| [`packages/christmas_music.yaml`](packages/christmas_music.yaml) | Optional. A speaker picker and a script that plays a Radio Browser station on it |
+| [`dashboards/christmas.yaml`](dashboards/christmas.yaml) | The full dashboard: scene, snow, countdown, tiles, schedule, music, advent calendar, energy and charts |
+| [`dashboards/christmas-card.yaml`](dashboards/christmas-card.yaml) | A single card with the countdown, tiles, schedule, cost and charts, for an existing dashboard |
+| [`dashboards/christmas-built-in-cards.yaml`](dashboards/christmas-built-in-cards.yaml) | A view that uses only cards built into Home Assistant, no HACS needed |
+| [`scripts/christmas_scene.py`](scripts/christmas_scene.py) | Draws the header scene and writes it into `dashboards/christmas.yaml` |
+| [`PROMPT.md`](PROMPT.md) | A prompt for Claude or ChatGPT to rewrite the files for your plugs |
 
 ## What You Need
 
