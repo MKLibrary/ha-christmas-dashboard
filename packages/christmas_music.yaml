@@ -1,0 +1,54 @@
+# Christmas music for the Christmas dashboard (optional).
+# https://github.com/MKLibrary/ha-christmas-dashboard
+#
+# Plays an internet radio station from Radio Browser on the speaker picked in the dashboard.
+# Needs the Radio Browser integration (Settings > Devices & services > Add integration > Radio Browser).
+# Rename the two media players to yours. Tested with Sonos; Sonos goes idle on Ogg/Opus streams,
+# so pick MP3 or AAC stations.
+#
+# Save as /config/packages/christmas_music.yaml (packages must be enabled, see christmas_energy.yaml).
+
+input_select:
+  christmas_speaker:
+    name: Christmas speaker
+    icon: mdi:speaker
+    options:
+      - Speaker 1
+      - Speaker 2
+
+script:
+  christmas_music:
+    alias: Christmas music
+    description: >-
+      Plays a Radio Browser station on the speaker chosen in input_select.christmas_speaker.
+      Sets the volume to 25% only when the speaker is not already playing.
+    icon: mdi:music-clef-treble
+    mode: restart
+    fields:
+      station:
+        name: Station
+        description: Radio Browser station UUID
+        required: true
+        example: 96301ea7-0601-11e8-ae97-52543be04c81
+        selector:
+          text: {}
+    sequence:
+      - variables:
+          player: >-
+            {{ 'media_player.christmas_speaker_1' if is_state('input_select.christmas_speaker', 'Speaker 1')
+               else 'media_player.christmas_speaker_2' }}
+      - if:
+          - condition: template
+            value_template: "{{ not is_state(player, 'playing') }}"
+        then:
+          - action: media_player.volume_set
+            target:
+              entity_id: "{{ player }}"
+            data:
+              volume_level: 0.25
+      - action: media_player.play_media
+        target:
+          entity_id: "{{ player }}"
+        data:
+          media_content_id: "media-source://radio_browser/{{ station }}"
+          media_content_type: music

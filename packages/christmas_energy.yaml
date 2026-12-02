@@ -1,0 +1,175 @@
+# Christmas light energy and cost tracking for Home Assistant.
+# https://github.com/MKLibrary/ha-christmas-dashboard
+# Guide: https://www.mklibrary.com/how-to-measure-christmas-lights-cost/
+# Save as /config/packages/christmas_energy.yaml and enable packages:
+#   homeassistant:
+#     packages: !include_dir_named packages
+#
+# Rename these to match your plugs (Settings > Devices & services > Entities):
+#   switch.tree_left   sensor.tree_left_power   sensor.tree_left_energy
+#   switch.tree_right  sensor.tree_right_power  sensor.tree_right_energy
+#   switch.tree_indoor sensor.tree_indoor_power sensor.tree_indoor_energy
+#   switch.roofline_lights sensor.roofline_lights_power sensor.roofline_lights_energy
+#   notify.mobile_app_your_phone
+#
+# *_power is watts now. *_energy is a kWh counter. Tapo plugs: use
+# "this month's consumption". Shelly plugs: use "energy".
+
+input_number:
+  christmas_electricity_rate:
+    name: Christmas electricity rate
+    min: 0
+    max: 1
+    step: 0.0001
+    mode: box
+    unit_of_measurement: USD/kWh
+
+# No cycle: each meter keeps adding until the November 1 automation zeroes it.
+utility_meter:
+  christmas_energy_tree_left:
+    source: sensor.tree_left_energy
+    periodically_resetting: true
+  christmas_energy_tree_right:
+    source: sensor.tree_right_energy
+    periodically_resetting: true
+  christmas_energy_tree_indoor:
+    source: sensor.tree_indoor_energy
+    periodically_resetting: true
+  christmas_energy_roofline:
+    source: sensor.roofline_lights_energy
+    periodically_resetting: true
+
+template:
+  - sensor:
+      - name: Christmas Energy Total
+        unique_id: christmas_energy_total
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total
+        availability: >
+          {{ has_value('sensor.christmas_energy_tree_left')
+             and has_value('sensor.christmas_energy_tree_right')
+             and has_value('sensor.christmas_energy_tree_indoor')
+             and has_value('sensor.christmas_energy_roofline') }}
+        state: >
+          {{ (states('sensor.christmas_energy_tree_left') | float
+              + states('sensor.christmas_energy_tree_right') | float
+              + states('sensor.christmas_energy_tree_indoor') | float
+              + states('sensor.christmas_energy_roofline') | float) | round(3) }}
+      - name: Christmas Energy Cost
+        unique_id: christmas_energy_cost
+        unit_of_measurement: USD
+        device_class: monetary
+        state_class: total
+        availability: >
+          {{ has_value('sensor.christmas_energy_total')
+             and states('input_number.christmas_electricity_rate') | float(0) > 0 }}
+        state: >
+          {{ (states('sensor.christmas_energy_total') | float
+              * states('input_number.christmas_electricity_rate') | float) | round(3) }}
+
+automation:
+  - id: christmas_lights_schedule
+    alias: Christmas Lights Schedule
+    description: On 4 pm to 8 am. Re-applies the right state after a restart.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "16:00:00"
+      - trigger: time
+        at: "08:00:00"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - choose:
+          - conditions:
+              - condition: time
+                after: "16:00:00"
+                before: "08:00:00"
+            sequence:
+              - action: switch.turn_on
+                target:
+                  entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+        default:
+          - action: switch.turn_off
+            target:
+              entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+
+  - id: christmas_lights_power_check
+    alias: Christmas Lights Power Check
+    description: Notify when a plug is on but draws under 1 W, or is offline at 4:05 pm.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "16:05:00"
+      - trigger: numeric_state
+        entity_id: [sensor.tree_left_power, sensor.tree_right_power, sensor.tree_indoor_power, sensor.roofline_lights_power]
+        below: 1
+        for: "00:05:00"
+    conditions:
+      - condition: state
+        entity_id: automation.christmas_lights_schedule
+        state: "on"
+    actions:
+      - variables:
+          problems: >
+            {% set ns = namespace(bad=[]) %}
+            {% for x, name in [('tree_left', 'Left tree'), ('tree_right', 'Right tree'), ('tree_indoor', 'Indoor tree'), ('roofline_lights', 'Roofline')] %}
+              {% set sw = states('switch.' ~ x) %}
+              {% set w = states('sensor.' ~ x ~ '_power') | float(-1) %}
+              {% if sw in ['unavailable', 'unknown'] %}{% set ns.bad = ns.bad + [name ~ ' plug is offline'] %}
+              {% elif sw == 'on' and w < 1 %}{% set ns.bad = ns.bad + [name ~ ' is on but not drawing power'] %}{% endif %}
+            {% endfor %}
+            {{ ns.bad | join('. ') }}
+      - condition: template
+        value_template: "{{ problems | trim | length > 0 }}"
+      - action: notify.mobile_app_your_phone
+        data:
+          title: Christmas lights need a look
+          message: "{{ problems | trim }}."
+
+  - id: christmas_lights_season_end
+    alias: Christmas Lights Season End
+    description: January 6 at 10 am. Lights off, schedule disabled, total sent.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "10:00:00"
+    conditions:
+      - condition: template
+        value_template: "{{ now().month == 1 and now().day == 6 }}"
+    actions:
+      - action: automation.turn_off
+        target:
+          entity_id: automation.christmas_lights_schedule
+      - action: switch.turn_off
+        target:
+          entity_id: [switch.tree_left, switch.tree_right, switch.tree_indoor, switch.roofline_lights]
+      - action: notify.mobile_app_your_phone
+        data:
+          title: Christmas lights season over
+          message: >
+            {% if has_value('sensor.christmas_energy_total') and has_value('sensor.christmas_energy_cost') %}Season
+            total: {{ states('sensor.christmas_energy_total') | float | round(1) }} kWh,
+            ${{ '%.2f' | format(states('sensor.christmas_energy_cost') | float) }}.{% else %}Schedule disabled.{% endif %}
+
+  - id: christmas_energy_reset
+    alias: Christmas Energy Reset
+    description: November 1. Zero the meters. Turn the schedule on yourself when the lights go up.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "10:00:00"
+    conditions:
+      - condition: template
+        value_template: "{{ now().month == 11 and now().day == 1 }}"
+    actions:
+      - action: utility_meter.calibrate
+        target:
+          entity_id:
+            - sensor.christmas_energy_tree_left
+            - sensor.christmas_energy_tree_right
+            - sensor.christmas_energy_tree_indoor
+            - sensor.christmas_energy_roofline
+        data:
+          value: "0"

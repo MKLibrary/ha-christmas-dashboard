@@ -1,0 +1,605 @@
+# Christmas dashboard for Home Assistant: a night scene of the house whose lights follow your plugs,
+# falling snow, countdown, all on/off, a tile per display, schedule, Christmas music (optional),
+# advent calendar, season energy and cost.
+# https://github.com/MKLibrary/ha-christmas-dashboard
+# Guide: https://www.mklibrary.com/how-to-measure-christmas-lights-cost/
+#
+# Needs (HACS): Mushroom, card-mod, apexcharts-card. Font: add the Mountains of Christmas CSS resource
+# (see README). Entities come from packages/christmas_energy.yaml, and packages/christmas_music.yaml
+# for the music section. The header scene is drawn by scripts/christmas_scene.py, which rewrites the
+# url(...) between the scene:begin and scene:end comments: edit the drawing there.
+#
+# Displays: Indoor Tree (switch.tree_indoor), Roofline (switch.roofline_lights),
+#   Tree Left (switch.tree_left), Tree Right (switch.tree_right). Rename them to match yours.
+# Schedule: automation.christmas_lights_schedule (4 pm on, 8 am off). Season end January 6.
+
+title: Christmas
+views:
+  - title: Christmas
+    path: christmas
+    icon: mdi:pine-tree
+    type: panel
+    background: >-
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cg stroke='%23ffffff' stroke-opacity='.07' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M22 12v20M12 17l20 10M12 27l20-10'/%3E%3Cpath d='M67 55v20M57 60l20 10M57 70l20-10'/%3E%3C/g%3E%3C/svg%3E"),
+      linear-gradient(160deg, #0d2b1a 0%, #14301f 45%, #3a0f12 100%)
+    cards:
+      - type: vertical-stack
+        cards:
+          # ═══════════════════════════════════════
+          # HEADER: night scene of the house (lights follow the real plugs), falling snow, countdown
+          # ═══════════════════════════════════════
+          - type: markdown
+            content: >
+              {% set t = now().date() %}{% set xmas = strptime(t.year ~ '-12-25', '%Y-%m-%d').date() %}
+              {% set ns = namespace(on=0) %}
+              {% for s in ['switch.tree_indoor','switch.roofline_lights','switch.tree_left','switch.tree_right'] %}{% if is_state(s,'on') %}{% set ns.on = ns.on + 1 %}{% endif %}{% endfor %}
+              {% set y = t.year + (1 if t.month > 1 else 0) %}{% set left = (strptime(y ~ '-01-06', '%Y-%m-%d').date() - t).days %}
+
+              # {% if t.month == 12 and t.day == 25 %}Merry Christmas!{% elif t.month == 12 and t.day == 24 %}It's Christmas Eve!{% elif t < xmas and t.month >= 11 %}{{ (xmas - t).days }} {{ 'sleep' if (xmas - t).days == 1 else 'sleeps' }} till Christmas{% else %}Happy Holidays!{% endif %}
+
+              {{ ns.on }} of 4 displays lit{% if 0 <= left < 70 %} · season ends Jan 6{% endif %}
+            card_mod:
+              style:
+                .: |
+                  {% set on = 'on' %}
+                  {% set lr_on = is_state('switch.tree_indoor', on) %}
+                  {% set h_on = is_state('switch.roofline_lights', on) %}
+                  {% set gl_on = is_state('switch.tree_left', on) %}
+                  {% set gr_on = is_state('switch.tree_right', on) %}
+                  {% set off = '%23455a64' %}
+                  {% set lr = '%23ffe082' if lr_on else off %}
+                  {% set win = '%23ffcc80' if lr_on else '%23263238' %}
+                  {% set lr_op = 1 if lr_on else 0.35 %}
+                  {% set hr = '%23ff1744' if h_on else off %}
+                  {% set hw = '%23fff3c4' if h_on else off %}
+                  {% set gl = '%23fff3c4' if gl_on else off %}
+                  {% set gr = '%23fff3c4' if gr_on else off %}
+                  {% set tw_lr = '1;.45;1' if lr_on else '1' %}
+                  {% set tw_h = '1;.45;1' if h_on else '1' %}
+                  {% set tw_gl = '1;.45;1' if gl_on else '1' %}
+                  {% set tw_gr = '1;.45;1' if gr_on else '1' %}
+                  ha-card {
+                    position: relative;
+                    overflow: hidden;
+                    min-height: 250px;
+                    border: 4px solid transparent;
+                    border-radius: 16px;
+                    background:
+                      /* scene:begin */ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='xMidYMax slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2306122b'/%3E%3Cstop offset='.7' stop-color='%23173a63'/%3E%3Cstop offset='1' stop-color='%232b5680'/%3E%3C/linearGradient%3E%3Cfilter id='g' x='-50%' y='-50%' width='200%' height='200%'%3E%3CfeGaussianBlur stdDeviation='1.6' result='b'/%3E%3CfeMerge%3E%3CfeMergeNode in='b'/%3E%3CfeMergeNode in='SourceGraphic'/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%3Crect width='400' height='170' fill='url(%23s)'/%3E%3Ccircle cx='30' cy='18' r='1' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='95' cy='34' r='0.8' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='4s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='150' cy='14' r='1.1' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='2.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='200' cy='30' r='0.7' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='3.4s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='255' cy='12' r='1' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='4.2s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='300' cy='40' r='0.8' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='2.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='380' cy='22' r='1' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='3.7s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='120' cy='52' r='0.6' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='5s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='225' cy='48' r='0.7' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='3.1s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='365' cy='56' r='0.6' fill='%23fff'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='4.4s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='352' cy='30' r='13' fill='%23fff8e1'/%3E%3Ccircle cx='347' cy='27' r='3' fill='%23f3e5c0' opacity='.6'/%3E%3Cpath d='M0,140 C60,128 120,150 200,142 C280,134 330,150 400,138 L400,170 L0,170 Z' fill='%23e8f1f8'/%3E%3Cpath d='M0,152 C80,146 150,160 240,154 C320,148 360,160 400,152 L400,170 L0,170 Z' fill='%23f7fbff'/%3E%3Crect x='58.1' y='146.0' width='7.8' height='8.8' fill='%234e342e'/%3E%3Cpolygon points='62,58.0 46.6,97.6 77.4,97.6' fill='%231b5e20'/%3E%3Cpolygon points='62,58.0 46.6,97.6 58.9,97.6' fill='%232e7d32'/%3E%3Cpolygon points='62,80.0 40.2,124.0 83.8,124.0' fill='%231b5e20'/%3E%3Cpolygon points='62,80.0 40.2,124.0 57.6,124.0' fill='%232e7d32'/%3E%3Cpolygon points='62,102.0 34.0,146.0 90.0,146.0' fill='%231b5e20'/%3E%3Cpolygon points='62,102.0 34.0,146.0 56.4,146.0' fill='%232e7d32'/%3E%3Ccircle cx='50.2' cy='91.4' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='56.1' cy='93.8' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='62.0' cy='92.7' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='67.9' cy='89.7' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='73.8' cy='89.2' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='43.5' cy='116.1' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='52.8' cy='118.5' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='62.0' cy='117.4' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='71.2' cy='114.4' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='80.5' cy='113.9' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='37.4' cy='139.8' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='49.7' cy='142.2' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='62.0' cy='141.1' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='74.3' cy='138.1' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='86.6' cy='137.6' r='2.1' fill='%23ffd54f'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Cpolygon points='62.0,49.0 63.9,53.5 68.7,53.8 65.0,57.0 66.1,61.7 62.0,59.1 57.9,61.7 59.0,57.0 55.3,53.8 60.1,53.5' fill='%23ffd54f' filter='url(%23g)'%3E%3Canimate attributeName='opacity' values='1;.7;1' dur='2.2s' repeatCount='indefinite'/%3E%3C/polygon%3E%3Crect x='108.2' y='148.0' width='3.6' height='4.0' fill='%234e342e'/%3E%3Cpolygon points='110,108.0 102.8,126.0 117.2,126.0' fill='%231b5e20'/%3E%3Cpolygon points='110,108.0 102.8,126.0 108.6,126.0' fill='%232e7d32'/%3E%3Cpolygon points='110,118.0 99.9,138.0 120.1,138.0' fill='%231b5e20'/%3E%3Cpolygon points='110,118.0 99.9,138.0 108.0,138.0' fill='%232e7d32'/%3E%3Cpolygon points='110,128.0 97.0,148.0 123.0,148.0' fill='%231b5e20'/%3E%3Cpolygon points='110,128.0 97.0,148.0 107.4,148.0' fill='%232e7d32'/%3E%3Ccircle cx='104.5' cy='123.2' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='107.3' cy='125.6' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='110.0' cy='124.5' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='112.7' cy='121.5' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='115.5' cy='121.0' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='101.4' cy='134.4' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='105.7' cy='136.8' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='110.0' cy='135.7' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='114.3' cy='132.7' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='118.6' cy='132.2' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='98.6' cy='145.2' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='104.3' cy='147.6' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='110.0' cy='146.5' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='115.7' cy='143.5' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='121.4' cy='143.0' r='2.1' fill='%23ff5252'%3E%3Canimate attributeName='opacity' values='1;.45;1' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Cg filter='url(%23g)'%3E%3Crect x='156' y='94' width='118' height='52' fill='%233e2723'/%3E%3Cpolygon points='148,96 215,58 282,96' fill='%23263238'/%3E%3Cpolyline points='148,94 215,56 282,94' fill='none' stroke='%23eef4f8' stroke-width='4' stroke-linejoin='round'/%3E%3Crect x='172' y='104' width='34' height='26' fill='{{ win }}' stroke='%236d4c41' stroke-width='2'/%3E%3Cpolygon points='189,108 181,127 197,127' fill='%232e7d32' opacity='{{ lr_op }}'/%3E%3Ccircle cx='186.0' cy='115.0' r='1.3' fill='{{ lr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_lr }}' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='192.0' cy='119.0' r='1.3' fill='{{ lr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_lr }}' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='185.0' cy='123.0' r='1.3' fill='{{ lr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_lr }}' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='193.0' cy='125.0' r='1.3' fill='{{ lr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_lr }}' dur='1.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='189.0' cy='111.0' r='1.3' fill='{{ lr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_lr }}' dur='1.9s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Crect x='226' y='112' width='18' height='34' fill='%235d4037'/%3E%3Ccircle cx='240' cy='130' r='1.3' fill='%23ffd54f'/%3E%3Ccircle cx='235' cy='121' r='5' fill='none' stroke='%232e7d32' stroke-width='2.5'/%3E%3Ccircle cx='235' cy='126' r='1.4' fill='%23c62828'/%3E%3Crect x='245' y='64' width='12' height='22' fill='%235d4037'/%3E%3Crect x='243' y='62' width='16' height='4' fill='%23eef4f8'/%3E%3Ccircle cx='148.0' cy='96.0' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='156.4' cy='91.2' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='164.8' cy='86.5' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='173.1' cy='81.8' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='181.5' cy='77.0' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.9s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='189.9' cy='72.2' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='2.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='198.2' cy='67.5' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='206.6' cy='62.8' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.9s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='215.0' cy='58.0' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='2.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='223.4' cy='62.8' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='231.8' cy='67.5' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.9s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='240.1' cy='72.2' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='2.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='248.5' cy='77.0' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='256.9' cy='81.8' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='265.2' cy='86.5' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='273.6' cy='91.2' r='2.6' fill='{{ hw }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='282.0' cy='96.0' r='2.6' fill='{{ hr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_h }}' dur='1.9s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/g%3E%3Crect x='274' y='108' width='62' height='38' fill='%234e342e'/%3E%3Cpolygon points='270,110 305,90 340,110' fill='%23263238'/%3E%3Cpolyline points='270,108 305,88 340,108' fill='none' stroke='%23eef4f8' stroke-width='3.5' stroke-linejoin='round'/%3E%3Crect x='284' y='118' width='42' height='28' fill='%23795548'/%3E%3Cline x1='284' y1='125' x2='326' y2='125' stroke='%236d4c41' stroke-width='1'/%3E%3Cline x1='284' y1='132' x2='326' y2='132' stroke='%236d4c41' stroke-width='1'/%3E%3Cline x1='284' y1='139' x2='326' y2='139' stroke='%236d4c41' stroke-width='1'/%3E%3Crect x='264.7' y='146.0' width='2.5' height='3.0' fill='%234e342e'/%3E%3Cpolygon points='266,116.0 261.1,129.5 270.9,129.5' fill='%231b5e20'/%3E%3Cpolygon points='266,116.0 261.1,129.5 265.0,129.5' fill='%232e7d32'/%3E%3Cpolygon points='266,123.5 259.0,138.5 273.0,138.5' fill='%231b5e20'/%3E%3Cpolygon points='266,123.5 259.0,138.5 264.6,138.5' fill='%232e7d32'/%3E%3Cpolygon points='266,131.0 257.0,146.0 275.0,146.0' fill='%231b5e20'/%3E%3Cpolygon points='266,131.0 257.0,146.0 264.2,146.0' fill='%232e7d32'/%3E%3Ccircle cx='262.2' cy='127.4' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='264.1' cy='129.8' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='266.0' cy='128.7' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='267.9' cy='125.7' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='269.8' cy='125.2' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.9s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='260.1' cy='135.8' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='2.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='263.0' cy='138.2' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='266.0' cy='137.1' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.9s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='269.0' cy='134.1' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='2.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='271.9' cy='133.6' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='258.1' cy='143.9' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.9s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='262.0' cy='146.3' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='2.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='266.0' cy='145.2' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='270.0' cy='142.2' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='273.9' cy='141.7' r='2.1' fill='{{ gl }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gl }}' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Crect x='344.7' y='146.0' width='2.5' height='3.0' fill='%234e342e'/%3E%3Cpolygon points='346,116.0 341.1,129.5 350.9,129.5' fill='%231b5e20'/%3E%3Cpolygon points='346,116.0 341.1,129.5 345.0,129.5' fill='%232e7d32'/%3E%3Cpolygon points='346,123.5 339.0,138.5 353.0,138.5' fill='%231b5e20'/%3E%3Cpolygon points='346,123.5 339.0,138.5 344.6,138.5' fill='%232e7d32'/%3E%3Cpolygon points='346,131.0 337.0,146.0 355.0,146.0' fill='%231b5e20'/%3E%3Cpolygon points='346,131.0 337.0,146.0 344.2,146.0' fill='%232e7d32'/%3E%3Ccircle cx='342.2' cy='127.4' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='344.1' cy='129.8' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='346.0' cy='128.7' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='347.9' cy='125.7' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='349.8' cy='125.2' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.9s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='340.1' cy='135.8' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='2.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='343.0' cy='138.2' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='346.0' cy='137.1' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.9s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='349.0' cy='134.1' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='2.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='351.9' cy='133.6' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.4s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='338.1' cy='143.9' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.9s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='342.0' cy='146.3' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='2.4s' begin='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='346.0' cy='145.2' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.4s' begin='0.0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='350.0' cy='142.2' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='1.9s' begin='0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='353.9' cy='141.7' r='2.1' fill='{{ gr }}'%3E%3Canimate attributeName='opacity' values='{{ tw_gr }}' dur='2.4s' begin='0.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/svg%3E") /* scene:end */ center bottom / min(100%, 640px) auto no-repeat padding-box,
+                      linear-gradient(180deg, #e8f1f8 0 45%, #f7fbff 45%) center bottom / 100% 50px no-repeat padding-box,
+                      linear-gradient(#06122b, #06122b) padding-box,
+                      repeating-linear-gradient(45deg, #c62828 0 10px, #fafafa 10px 20px) border-box;
+                    --primary-text-color: #ffffff;
+                    color: #ffffff;
+                  }
+                  ha-card::after {
+                    content: "";
+                    position: absolute;
+                    inset: 0;
+                    pointer-events: none;
+                    background-image:
+                      radial-gradient(1.8px 1.8px at 20px 30px, #fff 60%, transparent 75%),
+                      radial-gradient(1.3px 1.3px at 85px 120px, #fff 60%, transparent 75%),
+                      radial-gradient(2.2px 2.2px at 150px 60px, #fff 60%, transparent 75%),
+                      radial-gradient(1.4px 1.4px at 115px 175px, #fff 60%, transparent 75%),
+                      radial-gradient(1.2px 1.2px at 45px 95px, #fff 60%, transparent 75%),
+                      radial-gradient(2.4px 2.4px at 40px 150px, #fff 60%, transparent 75%),
+                      radial-gradient(1.6px 1.6px at 130px 20px, #fff 60%, transparent 75%),
+                      radial-gradient(2px 2px at 95px 70px, #fff 60%, transparent 75%);
+                    background-size: 200px 200px, 200px 200px, 200px 200px, 200px 200px, 200px 200px,
+                      170px 170px, 170px 170px, 170px 170px;
+                    animation: xmas-snow 16s linear infinite;
+                    opacity: 0.85;
+                  }
+                  @keyframes xmas-snow {
+                    from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+                    to { background-position: 40px 200px, 40px 200px, 40px 200px, 40px 200px, 40px 200px,
+                      -30px 340px, -30px 340px, -30px 340px; }
+                  }
+                  @media (prefers-reduced-motion: reduce) {
+                    ha-card::after { animation: none; }
+                  }
+                ha-markdown$: |
+                  h1 {
+                    font-family: 'Mountains of Christmas', 'Georgia', serif;
+                    font-weight: 700;
+                    font-size: 36px;
+                    line-height: 1.1;
+                    margin: 0 0 4px;
+                    color: #fff8e1;
+                    text-shadow: 0 0 8px rgba(255, 213, 79, 0.55), 0 2px 4px rgba(0, 0, 0, 0.7);
+                  }
+                  p {
+                    margin: 0;
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: #ffffff;
+                    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+                  }
+
+          # ── All on / all off ──
+          - type: horizontal-stack
+            cards:
+              - type: custom:mushroom-template-card
+                primary: All on
+                secondary: Light it up
+                icon: mdi:star-shooting
+                icon_color: amber
+                layout: horizontal
+                tap_action:
+                  action: perform-action
+                  perform_action: switch.turn_on
+                  target:
+                    entity_id:
+                      - switch.tree_indoor
+                      - switch.roofline_lights
+                      - switch.tree_left
+                      - switch.tree_right
+                card_mod:
+                  style: |
+                    ha-card {
+                      background: linear-gradient(135deg, rgba(27,94,32,0.55), rgba(46,125,50,0.30));
+                      border: 2px solid rgba(255,213,79,0.55);
+                      border-radius: 14px;
+                    }
+              - type: custom:mushroom-template-card
+                primary: All off
+                secondary: Lights out
+                icon: mdi:weather-night
+                icon_color: blue-grey
+                layout: horizontal
+                tap_action:
+                  action: perform-action
+                  perform_action: switch.turn_off
+                  target:
+                    entity_id:
+                      - switch.tree_indoor
+                      - switch.roofline_lights
+                      - switch.tree_left
+                      - switch.tree_right
+                card_mod:
+                  style: |
+                    ha-card {
+                      background: linear-gradient(135deg, rgba(183,28,28,0.55), rgba(198,40,40,0.30));
+                      border: 2px solid rgba(255,213,79,0.55);
+                      border-radius: 14px;
+                    }
+
+          # ═══════════════════════════════════════
+          # DISPLAYS (tap toggles, hold for details; red icon when on but drawing 0 W)
+          # Tiles alternate pine green / berry red like a checkerboard.
+          # ═══════════════════════════════════════
+          - type: custom:mushroom-title-card
+            title: "🎄 The lights"
+            card_mod: &title_style
+              style: |
+                ha-card {
+                  font-family: 'Mountains of Christmas', 'Georgia', serif;
+                  --ha-font-family-body: 'Mountains of Christmas', 'Georgia', serif;
+                  --title-font-size: 28px;
+                  --title-font-weight: 700;
+                  --title-color: #ffd54f;
+                  --title-padding: 14px 4px 0;
+                  text-shadow: 0 0 6px rgba(255, 213, 79, 0.45), 0 2px 3px rgba(0, 0, 0, 0.6);
+                }
+          - type: horizontal-stack
+            cards:
+              - type: custom:mushroom-template-card
+                entity: switch.tree_indoor
+                primary: Indoor Tree
+                secondary: >
+                  {% set s = states(entity) %}
+                  {% set w = 'sensor.tree_indoor_power' %}
+                  {% if s in ['unavailable','unknown'] %}Plug offline
+                  {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
+                  {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
+                icon: mdi:pine-tree
+                icon_color: >
+                  {% set s = states('switch.tree_indoor') %}
+                  {% if s == 'on' and states('sensor.tree_indoor_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                layout: vertical
+                tap_action:
+                  action: toggle
+                hold_action:
+                  action: more-info
+                card_mod: &tile_green
+                  style: |
+                    ha-card {
+                      background: linear-gradient(135deg, rgba(27,94,32,0.50), rgba(56,142,60,0.22));
+                      border: 2px solid rgba(255,213,79,0.40);
+                      border-radius: 14px;
+                    }
+              - type: custom:mushroom-template-card
+                entity: switch.roofline_lights
+                primary: Roofline
+                secondary: >
+                  {% set s = states(entity) %}
+                  {% set w = 'sensor.roofline_lights_power' %}
+                  {% if s in ['unavailable','unknown'] %}Plug offline
+                  {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
+                  {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
+                icon: mdi:string-lights
+                icon_color: >
+                  {% set s = states('switch.roofline_lights') %}
+                  {% if s == 'on' and states('sensor.roofline_lights_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                layout: vertical
+                tap_action:
+                  action: toggle
+                hold_action:
+                  action: more-info
+                card_mod: &tile_red
+                  style: |
+                    ha-card {
+                      background: linear-gradient(135deg, rgba(183,28,28,0.50), rgba(211,47,47,0.22));
+                      border: 2px solid rgba(255,213,79,0.40);
+                      border-radius: 14px;
+                    }
+          - type: horizontal-stack
+            cards:
+              - type: custom:mushroom-template-card
+                entity: switch.tree_left
+                primary: Tree Left
+                secondary: >
+                  {% set s = states(entity) %}
+                  {% set w = 'sensor.tree_left_power' %}
+                  {% if s in ['unavailable','unknown'] %}Plug offline
+                  {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
+                  {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
+                icon: mdi:pine-tree-variant
+                icon_color: >
+                  {% set s = states('switch.tree_left') %}
+                  {% if s == 'on' and states('sensor.tree_left_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                layout: vertical
+                tap_action:
+                  action: toggle
+                hold_action:
+                  action: more-info
+                card_mod: *tile_red
+              - type: custom:mushroom-template-card
+                entity: switch.tree_right
+                primary: Tree Right
+                secondary: >
+                  {% set s = states(entity) %}
+                  {% set w = 'sensor.tree_right_power' %}
+                  {% if s in ['unavailable','unknown'] %}Plug offline
+                  {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
+                  {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
+                icon: mdi:pine-tree-variant
+                icon_color: >
+                  {% set s = states('switch.tree_right') %}
+                  {% if s == 'on' and states('sensor.tree_right_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                layout: vertical
+                tap_action:
+                  action: toggle
+                hold_action:
+                  action: more-info
+                card_mod: *tile_green
+
+          # ── Schedules (tap pauses/resumes; 4 pm on, 8 am off) ──
+          - type: custom:mushroom-chips-card
+            alignment: center
+            card_mod: &chips_style
+              style: |
+                ha-card {
+                  background: linear-gradient(135deg, rgba(183,28,28,0.30), rgba(27,94,32,0.30));
+                  border: 2px solid rgba(255,213,79,0.30);
+                  border-radius: 14px;
+                  padding: 6px 0;
+                  --chip-background: rgba(255,255,255,0.10);
+                }
+            chips:
+              - type: template
+                entity: automation.christmas_lights_schedule
+                icon: mdi:calendar-clock
+                icon_color: "{{ 'green' if is_state('automation.christmas_lights_schedule','on') else 'grey' }}"
+                content: "{{ 'On schedule' if is_state('automation.christmas_lights_schedule','on') else 'Schedule paused' }}"
+                tap_action:
+                  action: toggle
+                hold_action:
+                  action: more-info
+              - type: template
+                icon: mdi:clock-outline
+                icon_color: amber
+                content: >
+                  {% set h = now().hour %}{{ 'Off at 8 am' if h >= 16 or h < 8 else 'On at 4 pm' }}
+
+          # ═══════════════════════════════════════
+          # CHRISTMAS MUSIC (Radio Browser stations on a Sonos)
+          # Stations (MP3 or AAC streams; Sonos goes idle on Ogg/Opus):
+          # 181.FM Christmas Classics, SomaFM Christmas Lounge, Classical Christmas FM
+          # ═══════════════════════════════════════
+          - type: custom:mushroom-title-card
+            title: "🎶 Christmas music"
+            card_mod: *title_style
+          - type: custom:mushroom-chips-card
+            alignment: center
+            card_mod: *chips_style
+            chips:
+              - type: template
+                icon: mdi:speaker
+                icon_color: amber
+                content: "{{ states('input_select.christmas_speaker') }}"
+                tap_action:
+                  action: perform-action
+                  perform_action: input_select.select_next
+                  target:
+                    entity_id: input_select.christmas_speaker
+              - type: template
+                icon: mdi:bell-ring
+                icon_color: red
+                content: Classics
+                tap_action:
+                  action: perform-action
+                  perform_action: script.christmas_music
+                  data:
+                    station: 96301ea7-0601-11e8-ae97-52543be04c81
+              - type: template
+                icon: mdi:glass-cocktail
+                icon_color: green
+                content: Lounge
+                tap_action:
+                  action: perform-action
+                  perform_action: script.christmas_music
+                  data:
+                    station: c0c02d01-f94e-11e8-a97a-52543be04c81
+              - type: template
+                icon: mdi:violin
+                icon_color: amber
+                content: Classical
+                tap_action:
+                  action: perform-action
+                  perform_action: script.christmas_music
+                  data:
+                    station: 225e51f4-d04a-48a6-9c84-c1b103e8eea1
+              - type: template
+                icon: mdi:stop
+                icon_color: grey
+                content: Stop
+                tap_action:
+                  action: perform-action
+                  perform_action: media_player.media_pause
+                  target:
+                    entity_id:
+                      - media_player.christmas_speaker_1
+                      - media_player.christmas_speaker_2
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.christmas_speaker
+                state: Speaker 1
+            card:
+              type: custom:mushroom-media-player-card
+              entity: media_player.christmas_speaker_1
+              name: Speaker 1
+              icon: mdi:music-clef-treble
+              use_media_info: true
+              show_volume_level: true
+              volume_controls: &vol
+                - volume_buttons
+                - volume_set
+              media_controls: &media
+                - play_pause_on
+              card_mod: &player_style
+                style: |
+                  ha-card {
+                    background: linear-gradient(135deg, rgba(27,94,32,0.40), rgba(183,28,28,0.25));
+                    border: 2px solid rgba(255,213,79,0.35);
+                    border-radius: 14px;
+                  }
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: input_select.christmas_speaker
+                state: Speaker 2
+            card:
+              type: custom:mushroom-media-player-card
+              entity: media_player.christmas_speaker_2
+              name: Speaker 2
+              icon: mdi:music-clef-treble
+              use_media_info: true
+              show_volume_level: true
+              volume_controls: *vol
+              media_controls: *media
+              card_mod: *player_style
+
+          # ═══════════════════════════════════════
+          # ADVENT CALENDAR (Dec 1-24: past doors opened, today's door glowing; NORAD link on the 24th)
+          # ═══════════════════════════════════════
+          - type: custom:mushroom-title-card
+            title: "🎁 Advent calendar"
+            card_mod: *title_style
+          - type: markdown
+            content: >-
+              {% set t = now().date() %}
+              {% set icons = ['🎄','🎁','⛄','🔔','⭐','🕯️','🍪','🦌','🧦','🎅','❄️','🍬','🎶','🧣','🥛','🛷','🌟','🎀','🪵','🍫','☃️','🧸','🎺','🤶'] %}
+              {% if t.month == 12 and t.day <= 24 %}<table>{% for row in range(4) %}<tr>{% for col in range(6) %}{% set d = row * 6 + col + 1 %}<td>{% if d < t.day %}{{ icons[d - 1] }}{% elif d == t.day %}<strong>{{ d }}</strong>{% else %}{{ d }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</table>
+
+              {% if t.day == 24 %}🎅 Santa's on his way: [track him with NORAD](https://www.noradsanta.org/){% else %}Behind today's door: {{ icons[t.day - 1] }}{% endif %}
+              {% elif t.month == 12 and t.day == 25 %}Merry Christmas! 🎅🎄🎁
+              {% elif t.month == 12 %}Hope it was a good one. 🎄
+              {% else %}The advent calendar opens December 1.{% endif %}
+            card_mod:
+              style:
+                .: |
+                  ha-card {
+                    border: 4px solid transparent;
+                    border-radius: 16px;
+                    background:
+                      linear-gradient(160deg, #123a22, #4a1216) padding-box,
+                      repeating-linear-gradient(45deg, #2e7d32 0 10px, #fafafa 10px 20px) border-box;
+                    --primary-text-color: #ffffff;
+                    color: #ffffff;
+                  }
+                ha-markdown$: |
+                  table { width: 100%; border-collapse: separate; border-spacing: 6px; }
+                  td {
+                    text-align: center;
+                    height: 40px;
+                    font-size: 18px;
+                    font-weight: 700;
+                    border-radius: 10px;
+                    border: 1px solid rgba(255, 213, 79, 0.35);
+                    color: #fff8e1;
+                  }
+                  tr:nth-child(odd) td:nth-child(odd), tr:nth-child(even) td:nth-child(even) { background: rgba(198, 40, 40, 0.45); }
+                  tr:nth-child(odd) td:nth-child(even), tr:nth-child(even) td:nth-child(odd) { background: rgba(46, 125, 50, 0.45); }
+                  td:has(strong) {
+                    background: radial-gradient(circle, rgba(255, 213, 79, 0.95), rgba(255, 160, 0, 0.75)) !important;
+                    color: #3e2723;
+                    box-shadow: 0 0 12px rgba(255, 213, 79, 0.8);
+                    animation: xmas-door 1.8s ease-in-out infinite alternate;
+                  }
+                  @keyframes xmas-door { from { box-shadow: 0 0 6px rgba(255,213,79,.5); } to { box-shadow: 0 0 16px rgba(255,213,79,1); } }
+                  @media (prefers-reduced-motion: reduce) { td:has(strong) { animation: none; } }
+                  p { text-align: center; font-weight: 600; color: #fff8e1; margin: 6px 0 0; }
+                  a { color: #ffd54f; }
+
+          # ═══════════════════════════════════════
+          # SEASON ENERGY (since Nov 1)
+          # ═══════════════════════════════════════
+          - type: custom:mushroom-title-card
+            title: "⚡ Season energy"
+            card_mod: *title_style
+          - type: custom:mushroom-template-card
+            entity: sensor.christmas_energy_cost
+            primary: >
+              Season so far: {% if has_value('sensor.christmas_energy_cost') %}${{ '%.2f' | format(states('sensor.christmas_energy_cost') | float) }}{% else %}--{% endif %}
+            secondary: >
+              {% set k = 'sensor.christmas_energy_total' %}
+              {% if has_value(k) %}{% set used = states(k) | float %}{{ '%.2f' | format(used) }} kWh{% set y = now().year + (1 if now().month > 1 else 0) %}{% set end = as_timestamp(strptime(y ~ '-01-06 08:00:00 ' ~ now().strftime('%z'), '%Y-%m-%d %H:%M:%S %z')) %}{% set left = (end - as_timestamp(now())) / 86400 %}{% set watts = states('sensor.tree_left_power') | float(0) + states('sensor.tree_right_power') | float(0) + states('sensor.tree_indoor_power') | float(0) + states('sensor.roofline_lights_power') | float(0) %}{% if watts > 0 and 0 < left < 60 %}{% set est = used + left * 16 * watts / 1000 %} · about ${{ '%.2f' | format(est * states('input_number.christmas_electricity_rate') | float(0)) }} by Jan 6{% endif %}{% else %}No reading yet{% endif %}
+            icon: mdi:gift
+            icon_color: red
+            layout: horizontal
+            tap_action:
+              action: more-info
+            card_mod: *tile_green
+
+          - type: custom:mushroom-chips-card
+            alignment: center
+            card_mod: *chips_style
+            chips:
+              - type: template
+                entity: sensor.christmas_energy_tree_indoor
+                icon: mdi:pine-tree
+                icon_color: green
+                content: >
+                  Indoor {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
+                tap_action:
+                  action: more-info
+              - type: template
+                entity: sensor.christmas_energy_roofline
+                icon: mdi:string-lights
+                icon_color: amber
+                content: >
+                  Roofline {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
+                tap_action:
+                  action: more-info
+              - type: template
+                entity: sensor.christmas_energy_tree_left
+                icon: mdi:pine-tree-variant
+                icon_color: red
+                content: >
+                  Left {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
+                tap_action:
+                  action: more-info
+              - type: template
+                entity: sensor.christmas_energy_tree_right
+                icon: mdi:pine-tree-variant
+                icon_color: red
+                content: >
+                  Right {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
+                tap_action:
+                  action: more-info
+
+          - type: custom:apexcharts-card
+            graph_span: 14d
+            span:
+              end: day
+            stacked: true
+            header:
+              show: true
+              title: kWh per night (14 days)
+              show_states: false
+            series:
+              - entity: sensor.christmas_energy_tree_indoor
+                name: Indoor
+                type: column
+                color: '#43A047'
+                show: &noleg
+                  legend_value: false
+                group_by: &daily
+                  func: diff
+                  duration: 1d
+              - entity: sensor.christmas_energy_roofline
+                name: Roofline
+                type: column
+                color: '#FFB300'
+                show: *noleg
+                group_by: *daily
+              - entity: sensor.christmas_energy_tree_left
+                name: Left
+                type: column
+                color: '#E53935'
+                show: *noleg
+                group_by: *daily
+              - entity: sensor.christmas_energy_tree_right
+                name: Right
+                type: column
+                color: '#B71C1C'
+                show: *noleg
+                group_by: *daily
+            yaxis:
+              - min: 0
+                decimals: 2
+            card_mod: &chart_style
+              style: |
+                ha-card {
+                  background: linear-gradient(160deg, rgba(18,58,34,0.85), rgba(74,18,22,0.75));
+                  border: 2px solid rgba(255,213,79,0.30);
+                  border-radius: 14px;
+                }
+
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            header:
+              show: true
+              title: Power (24 h)
+              show_states: true
+              colorize_states: true
+            series:
+              - entity: sensor.tree_indoor_power
+                name: Indoor
+                type: area
+                curve: stepline
+                show: *noleg
+                color: '#43A047'
+                opacity: 0.3
+                stroke_width: 2
+              - entity: sensor.roofline_lights_power
+                name: Roofline
+                type: area
+                curve: stepline
+                show: *noleg
+                color: '#FFB300'
+                opacity: 0.3
+                stroke_width: 2
+              - entity: sensor.tree_left_power
+                name: Left
+                type: area
+                curve: stepline
+                show: *noleg
+                color: '#E53935'
+                opacity: 0.3
+                stroke_width: 2
+              - entity: sensor.tree_right_power
+                name: Right
+                type: area
+                curve: stepline
+                show: *noleg
+                color: '#B71C1C'
+                opacity: 0.3
+                stroke_width: 2
+            yaxis:
+              - min: 0
+                decimals: 0
+            card_mod: *chart_style

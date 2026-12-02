@@ -1,0 +1,101 @@
+# Christmas energy view using only cards that ship with Home Assistant.
+# https://github.com/MKLibrary/ha-christmas-dashboard
+# Dashboard > Edit > + (new view) > three dots > Edit in YAML, then paste.
+title: Christmas
+path: christmas
+icon: mdi:pine-tree
+type: sections
+max_columns: 2
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Season so far
+        icon: mdi:string-lights
+      - type: tile
+        entity: sensor.christmas_energy_cost
+        name: Cost
+      - type: tile
+        entity: sensor.christmas_energy_total
+        name: Energy
+      - type: markdown
+        content: >
+          {% if has_value('sensor.christmas_energy_total') %}
+          {% set rate = states('input_number.christmas_electricity_rate') | float(0) %}
+          {% set watts = states('sensor.tree_left_power') | float(0) + states('sensor.tree_right_power') | float(0) + states('sensor.tree_indoor_power') | float(0) + states('sensor.roofline_lights_power') | float(0) %}
+          {% set y = now().year + (1 if now().month > 1 else 0) %}
+          {% set end = as_timestamp(strptime(y ~ '-01-06 08:00:00 ' ~ now().strftime('%z'), '%Y-%m-%d %H:%M:%S %z')) %}
+          {% set left = [(end - as_timestamp(now())) / 86400, 0] | max %}
+          {% set est = states('sensor.christmas_energy_total') | float + left * 16 * watts / 1000 %}
+          {% if watts > 0 and left < 70 %}On track for about **{{ '%.1f' | format(est) }} kWh** and **${{ '%.2f' | format(est * rate) }}** by January 6.{% else %}The projection appears while the lights are on.{% endif %}
+          {% else %}Waiting for the first reading.{% endif %}
+      - type: tile
+        entity: input_number.christmas_electricity_rate
+        name: Rate
+  - type: grid
+    cards:
+      - type: heading
+        heading: Lights
+        icon: mdi:pine-tree
+      - type: tile
+        entity: switch.tree_left
+        name: Left
+        features:
+          - type: toggle
+      - type: tile
+        entity: sensor.tree_left_power
+        name: Left watts
+      - type: tile
+        entity: switch.tree_right
+        name: Right
+        features:
+          - type: toggle
+      - type: tile
+        entity: sensor.tree_right_power
+        name: Right watts
+      - type: tile
+        entity: switch.tree_indoor
+        name: Indoor
+        features:
+          - type: toggle
+      - type: tile
+        entity: sensor.tree_indoor_power
+        name: Indoor watts
+      - type: tile
+        entity: switch.roofline_lights
+        name: Roofline
+        features:
+          - type: toggle
+      - type: tile
+        entity: sensor.roofline_lights_power
+        name: Roofline watts
+  - type: grid
+    cards:
+      - type: history-graph
+        title: Power, last 24 hours
+        hours_to_show: 24
+        entities:
+          - entity: sensor.tree_left_power
+            name: Left
+          - entity: sensor.tree_right_power
+            name: Right
+          - entity: sensor.tree_indoor_power
+            name: Indoor
+          - entity: sensor.roofline_lights_power
+            name: Roofline
+      - type: statistics-graph
+        title: kWh per day
+        chart_type: bar
+        period: day
+        days_to_show: 30
+        stat_types:
+          - change
+        entities:
+          - entity: sensor.christmas_energy_tree_left
+            name: Left
+          - entity: sensor.christmas_energy_tree_right
+            name: Right
+          - entity: sensor.christmas_energy_tree_indoor
+            name: Indoor
+          - entity: sensor.christmas_energy_roofline
+            name: Roofline
