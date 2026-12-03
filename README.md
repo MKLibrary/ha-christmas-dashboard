@@ -5,8 +5,8 @@ A Christmas dashboard for Home Assistant that runs your lights and tracks what t
 The full guide, with a cost calculator and the step-by-step setup, is on MK Library: **[How to Measure and Calculate What Your Christmas Lights Cost With Home Assistant](https://www.mklibrary.com/how-to-measure-christmas-lights-cost/)**.
 
 <p>
-<img src="images/desktop-day.png" alt="Christmas dashboard on a desktop: night scene of a house with a candy-cane border, All on and All off buttons, four light tiles and music chips" width="640">
-<img src="images/phone-day.jpg" alt="Christmas dashboard on a phone, full length: scene, light tiles, schedule, music, advent calendar, season energy and charts" width="220">
+<img src="images/desktop.png" alt="Christmas dashboard on a desktop: night scene of a house with a candy-cane border, All on and All off buttons, four light tiles and music chips" width="640">
+<img src="images/phone.jpg" alt="Christmas dashboard on a phone, full length: scene, light tiles, schedule, music, advent calendar, season energy and charts" width="220">
 </p>
 
 ## What's in It
