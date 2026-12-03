@@ -127,6 +127,115 @@ def encode(svg):
     return enc.replace("#", "%23")
 
 
+# ── Tile illustrations (64x64) ───────────────────────────────────────────────────────────────────
+# Used as mushroom `picture:` on the tiles. In the YAML, a comment line `# xmas-icon: <name> [entity]`
+# sits right above each `picture:` line; with an entity the picture is a template that shows the lit
+# drawing while the entity is on and the unlit one otherwise.
+
+TW = "<animate attributeName='opacity' values='1;.4;1' dur='{d}s' begin='{b}s' repeatCount='indefinite'/>"
+
+
+def _bulb(x, y, r, c, lit, i=0):
+    anim = TW.format(d=1.3 + (i % 3) * 0.4, b=(i % 4) * 0.25) if lit else ""
+    glow = f"<circle cx='{x}' cy='{y}' r='{r * 1.8}' fill='{c}' opacity='.22'/>" if lit else ""
+    return f"<g>{glow}<circle cx='{x}' cy='{y}' r='{r}' fill='{c}'/>{anim}</g>"
+
+
+def icon_tree(lit, warm=False):
+    g1, g2 = ("#2e7d32", "#43a047") if lit else ("#1e3a24", "#2b4a31")
+    body = (f"<polygon points='32,8 16,30 48,30' fill='{g2}'/>"
+            f"<polygon points='32,18 11,44 53,44' fill='{g1}'/>"
+            f"<polygon points='32,30 7,56 57,56' fill='{g2}'/>"
+            "<polygon points='32,30 7,56 20,56' fill='#000' opacity='.12'/>"
+            "<rect x='28' y='56' width='8' height='6' rx='1' fill='#6d4c41'/>")
+    garland = ("<path d='M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50' fill='none' "
+               f"stroke='{'#ffd54f' if lit else '#5f6a6e'}' stroke-width='1.6' opacity='.85'/>")
+    pal = (["#fff3c4", "#ffe082"] if warm else ["#ff5252", "#ffd54f", "#40c4ff", "#e040fb"]) if lit else ["#546e7a"]
+    pts = [(24, 26), (38, 27), (20, 41), (31, 44), (44, 40), (14, 53), (26, 56), (38, 56), (50, 51)]
+    bulbs = "".join(_bulb(x, y, 2.6, pal[i % len(pal)], lit, i) for i, (x, y) in enumerate(pts))
+    star = ("<polygon points='32,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6' "
+            f"fill='{'#ffd54f' if lit else '#6b6b4a'}'>" + (TW.format(d=2.2, b=0) if lit else "") + "</polygon>")
+    halo = "<circle cx='32' cy='9' r='9' fill='#ffd54f' opacity='.25'/>" if lit else ""
+    return halo + body + garland + bulbs + star
+
+
+def icon_c9(lit):
+    wire = "<path d='M2,14 Q17,30 32,14 Q47,30 62,14' fill='none' stroke='#2e7d32' stroke-width='2.4'/>"
+    out = [wire]
+    for i, (x, y) in enumerate([(9, 21), (24, 23), (40, 23), (55, 21)]):
+        c = (["#ff1744", "#fff3c4"][i % 2]) if lit else "#546e7a"
+        if lit:
+            out.append(f"<ellipse cx='{x}' cy='{y + 14}' rx='7' ry='10' fill='{c}' opacity='.18'/>")
+        out.append(f"<rect x='{x - 3}' y='{y}' width='6' height='5' rx='1' fill='#8d9a9f'/>")
+        out.append(f"<path d='M{x - 5},{y + 6} Q{x},{y + 30} {x + 5},{y + 6} Z' fill='{c}'>"
+                   + (TW.format(d=1.5 + i * 0.35, b=i * 0.3) if lit else "") + "</path>")
+        if lit:
+            out.append(f"<ellipse cx='{x - 1.6}' cy='{y + 12}' rx='1.3' ry='4' fill='#fff' opacity='.6'/>")
+    return "<g transform='translate(0 10)'>" + "".join(out) + "</g>"
+
+
+def icon_star():
+    star = ("<polygon points='34,6 39.6,20 54.6,20.8 42.9,30.2 46.9,44.7 34,36.6 21.1,44.7 25.1,30.2 13.4,20.8 28.4,20' "
+            "fill='#ffd54f' stroke='#ffb300' stroke-width='1.5' stroke-linejoin='round'>"
+            + TW.format(d=2, b=0) + "</polygon>")
+    trail = ("<path d='M6,52 L20,40 M10,58 L24,46 M2,44 L14,34' stroke='#ffe082' stroke-width='3' "
+             "stroke-linecap='round' opacity='.8'/>")
+    sparkles = "".join(f"<circle cx='{x}' cy='{y}' r='1.8' fill='#fff'>{TW.format(d=d, b=0)}</circle>"
+                       for x, y, d in [(54, 8, 1.4), (58, 40, 1.9), (12, 14, 1.6)])
+    return "<circle cx='34' cy='26' r='20' fill='#ffd54f' opacity='.18'/>" + trail + star + sparkles
+
+
+def icon_moon():
+    return ("<mask id='cm'><rect width='64' height='64' fill='#fff'/><circle cx='40' cy='24' r='17' fill='#000'/></mask>"
+            "<circle cx='29' cy='33' r='21' fill='#fff8e1' mask='url(#cm)'/>"
+            "<circle cx='29' cy='33' r='21' fill='#ffe082' opacity='.25' mask='url(#cm)'/>"
+            "<text x='40' y='50' font-family='Georgia,serif' font-size='13' font-weight='700' fill='#b0bec5'>z</text>"
+            "<text x='49' y='40' font-family='Georgia,serif' font-size='9' font-weight='700' fill='#b0bec5'>z</text>"
+            "<polygon points='50,8 51.4,11.6 55,12 52.2,14.3 53.1,18 50,16 46.9,18 47.8,14.3 45,12 48.6,11.6' fill='#ffd54f'/>"
+            "<circle cx='58' cy='26' r='1.4' fill='#fff'/><circle cx='42' cy='6' r='1.1' fill='#fff'/>")
+
+
+def icon_gift():
+    return ("<rect x='8' y='26' width='48' height='32' rx='3' fill='#c62828'/>"
+            "<rect x='5' y='18' width='54' height='11' rx='3' fill='#e53935'/>"
+            "<rect x='28' y='18' width='8' height='40' fill='#ffd54f'/>"
+            "<path d='M32,18 C22,4 10,10 18,17 Z M32,18 C42,4 54,10 46,17 Z' fill='#ffd54f' stroke='#ffb300' stroke-width='1.2'/>"
+            "<circle cx='32' cy='18' r='3.5' fill='#ffb300'/>"
+            "<rect x='8' y='29' width='48' height='3' fill='#000' opacity='.12'/>")
+
+
+ICONS = {
+    "tree": lambda lit: icon_tree(lit),
+    "tree_warm": lambda lit: icon_tree(lit, warm=True),
+    "c9": icon_c9,
+    "star": lambda lit: icon_star(),
+    "moon": lambda lit: icon_moon(),
+    "gift": lambda lit: icon_gift(),
+}
+
+
+def icon_uri(name, lit):
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
+           f"<g transform='translate(7 7) scale(.78)'>{ICONS[name](lit)}</g></svg>")
+    # Fully encoded (quotes too) so the URI can sit inside a Jinja '...' string.
+    return "data:image/svg+xml," + quote(svg, safe="/:=;,.-_ ()~!*").replace("'", "%27")
+
+
+def write_icons(src):
+    pat = re.compile(r"^(?P<ind>[ \t]*)# xmas-icon: (?P<name>\w+)(?: (?P<ent>[\w.]+))?\n(?P=ind)picture: .*$", re.M)
+
+    def sub(m):
+        name, ent, ind = m.group("name"), m.group("ent"), m.group("ind")
+        if ent:
+            pic = f"\"{{{{ '{icon_uri(name, True)}' if is_state('{ent}', 'on') else '{icon_uri(name, False)}' }}}}\""
+        else:
+            pic = f"\"{icon_uri(name, True)}\""
+        return f"{ind}# xmas-icon: {name}{' ' + ent if ent else ''}\n{ind}picture: {pic}"
+
+    new, n = pat.subn(sub, src)
+    return new, n
+
+
 def main():
     uri = "url(\"data:image/svg+xml," + encode(scene()) + "\")"
     src = open(YAML).read()
@@ -134,8 +243,9 @@ def main():
                      lambda _: "/* scene:begin */ " + uri + " /* scene:end */", src, flags=re.S)
     if n != 1:
         raise SystemExit(f"christmas-scene: expected one scene marker pair in {YAML}, found {n}")
+    new, k = write_icons(new)
     open(YAML, "w").write(new)
-    print(f"christmas-scene: wrote {len(uri):,} chars into {os.path.relpath(YAML)}")
+    print(f"christmas-scene: wrote the scene ({len(uri):,} chars) and {k} tile pictures into {os.path.relpath(YAML)}")
 
 
 if __name__ == "__main__":

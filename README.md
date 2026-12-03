@@ -1,11 +1,11 @@
 # Christmas Dashboard for Home Assistant
 
-A Christmas dashboard for Home Assistant that runs your lights and tracks what they cost. A night scene of a house sits at the top, and its roofline, window tree and yard trees light up while your real plugs are on. Below it are a countdown, All on and All off buttons, a tile for each display, the schedule, Christmas radio on your speakers, an advent calendar, and the season's kWh and cost.
+A Christmas dashboard for Home Assistant that runs your lights and tracks what they cost. A night scene of a house sits at the top, and its roofline, window tree and yard trees light up while your real plugs are on. Below it are a countdown, All on and All off buttons, a tile for each display with a drawn tree or string of C9 bulbs that lights up with its plug, the schedule, Christmas radio on your speakers, an advent calendar, and the season's kWh and cost.
 
 The full guide, with a cost calculator and the step-by-step setup, is on MK Library: **[How to Measure and Calculate What Your Christmas Lights Cost With Home Assistant](https://www.mklibrary.com/how-to-measure-christmas-lights-cost/)**.
 
 <p>
-<img src="images/desktop.png" alt="Christmas dashboard on a desktop: night scene of a house with a candy-cane border, All on and All off buttons, four light tiles and music chips" width="640">
+<img src="images/desktop.png" alt="Christmas dashboard on a desktop: night scene of a house with a candy-cane border, All on and All off buttons, four light tiles with drawn trees and C9 bulbs, and music chips" width="640">
 <img src="images/phone.jpg" alt="Christmas dashboard on a phone, full length: scene, light tiles, schedule, music, advent calendar, season energy and charts" width="220">
 </p>
 
@@ -18,7 +18,7 @@ The full guide, with a cost calculator and the step-by-step setup, is on MK Libr
 | [`dashboards/christmas.yaml`](dashboards/christmas.yaml) | The full dashboard: scene, snow, countdown, tiles, schedule, music, advent calendar, energy and charts |
 | [`dashboards/christmas-card.yaml`](dashboards/christmas-card.yaml) | A single card with the countdown, tiles, schedule, cost and charts, for an existing dashboard |
 | [`dashboards/christmas-built-in-cards.yaml`](dashboards/christmas-built-in-cards.yaml) | A view that uses only cards built into Home Assistant, no HACS needed |
-| [`scripts/christmas_scene.py`](scripts/christmas_scene.py) | Draws the header scene and writes it into `dashboards/christmas.yaml` |
+| [`scripts/christmas_scene.py`](scripts/christmas_scene.py) | Draws the header scene and the tile pictures and writes them into `dashboards/christmas.yaml` |
 | [`PROMPT.md`](PROMPT.md) | A prompt for Claude or ChatGPT to rewrite the files for your plugs |
 
 ## What You Need
@@ -53,7 +53,7 @@ The house, trees and lights in the header are an SVG drawn by `scripts/christmas
 python3 scripts/christmas_scene.py
 ```
 
-It rewrites the picture between the `scene:begin` and `scene:end` comments in `dashboards/christmas.yaml`. Each light in the picture is tied to a plug through the variables at the top of the header card's style (`lr` for the indoor tree, `hr` and `hw` for the roofline, `gl` and `gr` for the yard trees). Paste the updated file into the raw configuration editor again.
+It rewrites the picture between the `scene:begin` and `scene:end` comments in `dashboards/christmas.yaml`. It also redraws the tile pictures: each `picture:` line sits under a `# xmas-icon: <name> <switch>` comment, and the tile shows the lit drawing while that switch is on. The drawings (`tree`, `tree_warm`, `c9`, `star`, `moon`, `gift`) are in the script's `ICONS` list. Each light in the picture is tied to a plug through the variables at the top of the header card's style (`lr` for the indoor tree, `hr` and `hw` for the roofline, `gl` and `gr` for the yard trees). Paste the updated file into the raw configuration editor again.
 
 ## Music Stations
 
