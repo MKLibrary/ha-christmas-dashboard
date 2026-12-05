@@ -28,15 +28,20 @@ Rewrite them for my setup:
 Displays (switch, power sensor in W, energy sensor in kWh):
 - [Porch lights]: [switch.porch_plug], [sensor.porch_plug_power], [sensor.porch_plug_energy]
 - [Tree]: [switch.tree_plug], [sensor.tree_plug_power], [sensor.tree_plug_energy]
-Plug brand: [Tapo / Shelly / other]. My rate: [$0.18] per kWh.
-Lights on at [4 pm], off at [8 am]. Season ends [January 6].
+Plug brand: [Tapo / Shelly / other]. My rate: [0.18] per kWh, currency [USD / EUR / GBP / AUD].
+Lights on at [4 pm], off at [11 pm]. Season ends [January 6].
 Phone notifications: [notify.mobile_app_my_phone].
 Music: [no music / speakers media_player.living_room and media_player.patio].
 
+Put my switches in group.christmas_lights and give each one a utility
+meter named christmas_energy_<switch name> with its energy sensor as the
+source. Keep everything else reading the group and the plugs attribute of
+sensor.christmas_lights_power rather than naming my sensors. Set the cost
+sensor's unit to my currency code. In the dashboard, point one light tile
+at each switch and delete the extra tiles.
 Keep the utility meters with no cycle and periodically_resetting: true,
-the cost sensor, the schedule with its Home Assistant start trigger,
-the under-1-watt alert, the season end and the November 1 reset.
-Remove every display I do not have, including from the totals and lists.
+the schedule with its Home Assistant start trigger, the under-1-watt
+alert, the season end and the November 1 reset.
 Follow Home Assistant's YAML style guide. Then tell me where to save
 each file and how to check the configuration.
 ```

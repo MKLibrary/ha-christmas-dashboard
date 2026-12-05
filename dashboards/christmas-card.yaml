@@ -1,7 +1,8 @@
 # Christmas dashboard from mklibrary.com (https://github.com/MKLibrary/ha-christmas-dashboard): countdown, all on/off, a tile per tree,
 # schedule, season cost and kWh, kWh per night and power charts.
 # Needs Mushroom, card-mod and apexcharts-card from HACS.
-# Uses the entity names from christmas_energy.yaml; rename them to match yours.
+# Reads group.christmas_lights from christmas_energy.yaml. Change each light tile's `entity:` to one of
+# your switches and delete the tiles you don't need; nothing else names a plug.
 # Paste into a Manual card, or into a Panel view to fill the screen.
 type: vertical-stack
 cards:
@@ -14,14 +15,14 @@ cards:
       {% elif t < xmas and t.month >= 11 %}{{ (xmas - t).days }} days to Christmas
       {% else %}Happy holidays{% endif %}
     secondary: >
-      {% set ns = namespace(on=0) %}
-      {% for s in ['switch.tree_left','switch.tree_right','switch.tree_indoor','switch.roofline_lights'] %}{% if is_state(s,'on') %}{% set ns.on = ns.on + 1 %}{% endif %}{% endfor %}
+      {% set g = state_attr('group.christmas_lights', 'entity_id') or [] %}
+      {% set ns = namespace(on=g | select('is_state', 'on') | list | count) %}
       {% set t = now().date() %}{% set y = t.year + (1 if t.month > 1 else 0) %}
       {% set left = (strptime(y ~ '-01-06', '%Y-%m-%d').date() - t).days %}
-      {{ ns.on }} of 4 displays lit{% if 0 <= left < 70 %} · season ends Jan 6 ({{ left }} days){% endif %}
+      {{ ns.on }} of {{ g | count }} displays lit{% if 0 <= left < 70 %} · season ends Jan 6 ({{ left }} days){% endif %}
     icon: mdi:pine-tree
     icon_color: >
-      {% if is_state('switch.tree_left','on') or is_state('switch.tree_right','on') or is_state('switch.tree_indoor','on') or is_state('switch.roofline_lights','on') %}green{% else %}grey{% endif %}
+      {% if is_state('group.christmas_lights', 'on') %}green{% else %}grey{% endif %}
     layout: horizontal
     fill_container: true
     card_mod:
@@ -49,7 +50,7 @@ cards:
           background-position: 0 0, 16px 0, 32px 0, 48px 0;
           background-repeat: repeat-x;
           filter: drop-shadow(0 0 3px rgba(255,255,255,0.6));
-          {% if is_state('switch.tree_left','on') or is_state('switch.tree_right','on') or is_state('switch.tree_indoor','on') or is_state('switch.roofline_lights','on') %}
+          {% if is_state('group.christmas_lights', 'on') %}
           animation: twinkle 1.6s ease-in-out infinite alternate;
           {% else %}
           opacity: 0.25;
@@ -76,11 +77,7 @@ cards:
           action: perform-action
           perform_action: switch.turn_on
           target:
-            entity_id:
-              - switch.tree_left
-              - switch.tree_right
-              - switch.tree_indoor
-              - switch.roofline_lights
+            entity_id: group.christmas_lights
         card_mod:
           style: |
             ha-card {
@@ -97,11 +94,7 @@ cards:
           action: perform-action
           perform_action: switch.turn_off
           target:
-            entity_id:
-              - switch.tree_left
-              - switch.tree_right
-              - switch.tree_indoor
-              - switch.roofline_lights
+            entity_id: group.christmas_lights
         card_mod:
           style: |
             ha-card {
@@ -117,14 +110,14 @@ cards:
         entity: switch.tree_left
         primary: "Left"
         secondary: >
-          {% set s = states('switch.tree_left') %}{% set w = 'sensor.tree_left_power' %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
           {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
           {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
         icon: mdi:pine-tree
         icon_color: >
-          {% set s = states('switch.tree_left') %}
-          {% if s == 'on' and states('sensor.tree_left_power') | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+          {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
         layout: vertical
         tap_action:
           action: toggle
@@ -141,14 +134,14 @@ cards:
         entity: switch.tree_right
         primary: "Right"
         secondary: >
-          {% set s = states('switch.tree_right') %}{% set w = 'sensor.tree_right_power' %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
           {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
           {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
         icon: mdi:pine-tree
         icon_color: >
-          {% set s = states('switch.tree_right') %}
-          {% if s == 'on' and states('sensor.tree_right_power') | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+          {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
         layout: vertical
         tap_action:
           action: toggle
@@ -161,14 +154,14 @@ cards:
         entity: switch.tree_indoor
         primary: "Indoor"
         secondary: >
-          {% set s = states('switch.tree_indoor') %}{% set w = 'sensor.tree_indoor_power' %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
           {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
           {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
         icon: mdi:pine-tree
         icon_color: >
-          {% set s = states('switch.tree_indoor') %}
-          {% if s == 'on' and states('sensor.tree_indoor_power') | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+          {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
         layout: vertical
         tap_action:
           action: toggle
@@ -179,14 +172,14 @@ cards:
         entity: switch.roofline_lights
         primary: "Roofline"
         secondary: >
-          {% set s = states('switch.roofline_lights') %}{% set w = 'sensor.roofline_lights_power' %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
           {% if s in ['unavailable','unknown'] %}Plug offline
           {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
           {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
         icon: mdi:string-lights
         icon_color: >
-          {% set s = states('switch.roofline_lights') %}
-          {% if s == 'on' and states('sensor.roofline_lights_power') | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
+          {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+          {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}green{% else %}grey{% endif %}
         layout: vertical
         tap_action:
           action: toggle
@@ -219,16 +212,16 @@ cards:
         icon: mdi:clock-outline
         icon_color: amber
         content: >
-          {% set h = now().hour %}{{ 'Off at 8 am' if h >= 16 or h < 8 else 'On at 4 pm' }}
+          {% set on_s = state_attr('input_datetime.christmas_lights_on', 'timestamp') | int(0) %}{% set off_s = state_attr('input_datetime.christmas_lights_off', 'timestamp') | int(0) %}{% set n = now().hour * 3600 + now().minute * 60 %}{% set lit = (n >= on_s or n < off_s) if on_s > off_s else (on_s <= n < off_s) %}{% set t = today_at(states('input_datetime.christmas_lights_off' if lit else 'input_datetime.christmas_lights_on')) %}{{ 'Off at ' if lit else 'On at ' }}{{ t.strftime('%-I:%M %p').replace(':00', '') | lower }}
 
   # Season cost and a projection to January 6 while the lights are on
   - type: custom:mushroom-template-card
     entity: sensor.christmas_energy_cost
     primary: >
-      Season so far: {% if has_value('sensor.christmas_energy_cost') %}${{ '%.2f' | format(states('sensor.christmas_energy_cost') | float) }}{% else %}--{% endif %}
+      {% set cur = state_attr('sensor.christmas_energy_cost', 'unit_of_measurement') or 'USD' %}{% set sym = {'USD': '$', 'CAD': '$', 'AUD': '$', 'NZD': '$', 'GBP': '£', 'EUR': '€', 'JPY': '¥', 'INR': '₹'} %}Season so far: {% if has_value('sensor.christmas_energy_cost') %}{% set v = '%.2f' | format(states('sensor.christmas_energy_cost') | float) %}{{ (sym[cur] ~ v) if cur in sym else (v ~ ' ' ~ cur) }}{% else %}--{% endif %}
     secondary: >
-      {% set k = 'sensor.christmas_energy_total' %}
-      {% if has_value(k) %}{% set used = states(k) | float %}{{ '%.2f' | format(used) }} kWh{% set watts = states('sensor.tree_left_power') | float(0) + states('sensor.tree_right_power') | float(0) + states('sensor.tree_indoor_power') | float(0) + states('sensor.roofline_lights_power') | float(0) %}{% set y = now().year + (1 if now().month > 1 else 0) %}{% set end = as_timestamp(strptime(y ~ '-01-06 08:00:00 ' ~ now().strftime('%z'), '%Y-%m-%d %H:%M:%S %z')) %}{% set left = (end - as_timestamp(now())) / 86400 %}{% if watts > 0 and 0 < left < 70 %}{% set est = used + left * 16 * watts / 1000 %} · about ${{ '%.2f' | format(est * states('input_number.christmas_electricity_rate') | float(0)) }} by Jan 6{% endif %}{% else %}No reading yet{% endif %}
+      {% set cur = state_attr('sensor.christmas_energy_cost', 'unit_of_measurement') or 'USD' %}{% set sym = {'USD': '$', 'CAD': '$', 'AUD': '$', 'NZD': '$', 'GBP': '£', 'EUR': '€', 'JPY': '¥', 'INR': '₹'} %}{% set on_s = state_attr('input_datetime.christmas_lights_on', 'timestamp') | float(0) %}{% set off_s = state_attr('input_datetime.christmas_lights_off', 'timestamp') | float(0) %}{% set hrs = ((off_s - on_s) % 86400) / 3600 %}{% set rate = states('input_number.christmas_electricity_rate') | float(0) %}{% set k = 'sensor.christmas_energy_total' %}
+      {% if has_value(k) %}{% set used = states(k) | float %}{{ '%.2f' | format(used) }} kWh{% set watts = states('sensor.christmas_lights_power') | float(0) %}{% set y = now().year + (1 if now().month > 1 else 0) %}{% set end = as_timestamp(strptime(y ~ '-01-06 08:00:00 ' ~ now().strftime('%z'), '%Y-%m-%d %H:%M:%S %z')) %}{% set left = (end - as_timestamp(now())) / 86400 %}{% if watts > 0 and hrs > 0 and rate > 0 and 0 < left < 70 %}{% set est = used + left * hrs * watts / 1000 %} · about {% set v = '%.2f' | format(est * rate) %}{{ (sym[cur] ~ v) if cur in sym else (v ~ ' ' ~ cur) }} by Jan 6{% endif %}{% else %}No reading yet{% endif %}
     icon: mdi:gift
     icon_color: amber
     layout: horizontal
@@ -242,8 +235,17 @@ cards:
           border-radius: 12px;
         }
 
-  - type: custom:mushroom-chips-card
-    alignment: center
+  - type: custom:mushroom-template-card
+    entity: sensor.christmas_energy_total
+    primary: "Each display this season"
+    secondary: >
+      {% for p in state_attr('sensor.christmas_lights_power', 'plugs') or [] %}{{ p.name }} {{ ('%.2f' | format(states(p.meter) | float) ~ ' kWh') if has_value(p.meter) else '--' }}{{ ' · ' if not loop.last }}{% endfor %}
+    icon: mdi:string-lights
+    icon_color: amber
+    multiline_secondary: true
+    layout: horizontal
+    tap_action:
+      action: more-info
     card_mod:
       style: |
         ha-card {
@@ -252,71 +254,22 @@ cards:
           border-radius: 12px;
           --chip-background: rgba(255,255,255,0.06);
         }
-    chips:
-      - type: template
-        entity: sensor.christmas_energy_tree_left
-        icon: mdi:pine-tree
-        icon_color: green
-        content: >
-          Left {{ ('%.2f' | format(states('sensor.christmas_energy_tree_left') | float) ~ ' kWh') if has_value('sensor.christmas_energy_tree_left') else '--' }}
-        tap_action:
-          action: more-info
-      - type: template
-        entity: sensor.christmas_energy_tree_right
-        icon: mdi:pine-tree
-        icon_color: red
-        content: >
-          Right {{ ('%.2f' | format(states('sensor.christmas_energy_tree_right') | float) ~ ' kWh') if has_value('sensor.christmas_energy_tree_right') else '--' }}
-        tap_action:
-          action: more-info
-      - type: template
-        entity: sensor.christmas_energy_tree_indoor
-        icon: mdi:pine-tree
-        icon_color: amber
-        content: >
-          Indoor {{ ('%.2f' | format(states('sensor.christmas_energy_tree_indoor') | float) ~ ' kWh') if has_value('sensor.christmas_energy_tree_indoor') else '--' }}
-        tap_action:
-          action: more-info
-      - type: template
-        entity: sensor.christmas_energy_roofline
-        icon: mdi:string-lights
-        icon_color: green
-        content: >
-          Roofline {{ ('%.2f' | format(states('sensor.christmas_energy_roofline') | float) ~ ' kWh') if has_value('sensor.christmas_energy_roofline') else '--' }}
-        tap_action:
-          action: more-info
   - type: custom:apexcharts-card
     graph_span: 14d
     span:
       end: day
-    stacked: true
     header:
       show: true
       title: "kWh per night (14 days)"
       show_states: false
     series:
-      - entity: sensor.christmas_energy_tree_left
-        name: "Left"
+      - entity: sensor.christmas_energy_total
+        name: "All displays"
         type: column
         color: "#43A047"
         group_by: &daily
           func: diff
           duration: 1d
-      - entity: sensor.christmas_energy_tree_right
-        name: "Right"
-        type: column
-        color: "#E53935"
-        group_by: *daily
-      - entity: sensor.christmas_energy_tree_indoor
-        name: "Indoor"
-        type: column
-        color: "#FFB300"
-        group_by: *daily
-      - entity: sensor.christmas_energy_roofline
-        name: "Roofline"
-        type: column
-        color: "#1E88E5"
-        group_by: *daily
     yaxis:
       - min: 0
         decimals: 2
@@ -336,28 +289,11 @@ cards:
       show_states: true
       colorize_states: true
     series:
-      - entity: sensor.tree_left_power
-        name: "Left"
-        type: area
-        color: "#43A047"
-        opacity: 0.3
-        stroke_width: 2
-      - entity: sensor.tree_right_power
-        name: "Right"
-        type: area
-        color: "#E53935"
-        opacity: 0.3
-        stroke_width: 2
-      - entity: sensor.tree_indoor_power
-        name: "Indoor"
+      - entity: sensor.christmas_lights_power
+        name: "All displays"
         type: area
         color: "#FFB300"
-        opacity: 0.3
-        stroke_width: 2
-      - entity: sensor.roofline_lights_power
-        name: "Roofline"
-        type: area
-        color: "#1E88E5"
+        curve: stepline
         opacity: 0.3
         stroke_width: 2
     yaxis:

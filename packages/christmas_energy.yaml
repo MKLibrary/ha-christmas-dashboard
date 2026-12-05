@@ -5,15 +5,29 @@
 #   homeassistant:
 #     packages: !include_dir_named packages
 #
-# Rename these to match your plugs (Settings > Devices & services > Entities):
-#   switch.tree_left   sensor.tree_left_power   sensor.tree_left_energy
-#   switch.tree_right  sensor.tree_right_power  sensor.tree_right_energy
-#   switch.tree_indoor sensor.tree_indoor_power sensor.tree_indoor_energy
-#   switch.roofline_lights sensor.roofline_lights_power sensor.roofline_lights_energy
-#   notify.mobile_app_your_phone
+# Your plugs are set in two places, both in this file:
+#   1. group.christmas_lights: list each display's switch. The schedule, All on/off, alerts, totals,
+#      season end, reset and dashboards all read this list.
+#   2. utility_meter: one meter per switch, named christmas_energy_ plus the switch's name after
+#      "switch." (switch.porch_lights -> christmas_energy_porch_lights), with that plug's kWh sensor
+#      as the source. Tapo plugs: use "this month's consumption". Shelly plugs: use "energy".
+# Each plug's power sensor (watts) is found on the same device as its switch. A switch with no device
+# falls back to sensor.<switch name>_power.
+# Also replace notify.mobile_app_your_phone (two places) with your phone's notify action.
 #
-# *_power is watts now. *_energy is a kWh counter. Tapo plugs: use
-# "this month's consumption". Shelly plugs: use "energy".
+# Currency: change "USD" on the Christmas Energy Cost sensor to your currency code (EUR, GBP, AUD...).
+# The dashboards and the season-end message take the symbol from that sensor.
+# Hours: set Christmas Lights On and Christmas Lights Off (Settings > Devices & services > Helpers).
+# The schedule and the dashboard's cost forecast both use them.
+
+group:
+  christmas_lights:
+    name: "Christmas lights"
+    entities:
+      - switch.roofline_lights
+      - switch.tree_indoor
+      - switch.tree_left
+      - switch.tree_right
 
 input_number:
   christmas_electricity_rate:
@@ -22,40 +36,85 @@ input_number:
     max: 1
     step: 0.0001
     mode: box
-    unit_of_measurement: "USD/kWh"
+    unit_of_measurement: "per kWh"
+
+input_datetime:
+  christmas_lights_on:
+    name: "Christmas lights on"
+    has_date: false
+    has_time: true
+    icon: mdi:weather-sunset-down
+  christmas_lights_off:
+    name: "Christmas lights off"
+    has_date: false
+    has_time: true
+    icon: mdi:weather-sunset-up
 
 # No cycle: each meter keeps adding until the November 1 automation zeroes it.
 utility_meter:
+  christmas_energy_roofline_lights:
+    unique_id: christmas_energy_roofline_lights
+    source: sensor.roofline_lights_energy
+    periodically_resetting: true
+  christmas_energy_tree_indoor:
+    unique_id: christmas_energy_tree_indoor
+    source: sensor.tree_indoor_energy
+    periodically_resetting: true
   christmas_energy_tree_left:
+    unique_id: christmas_energy_tree_left
     source: sensor.tree_left_energy
     periodically_resetting: true
   christmas_energy_tree_right:
+    unique_id: christmas_energy_tree_right
     source: sensor.tree_right_energy
-    periodically_resetting: true
-  christmas_energy_tree_indoor:
-    source: sensor.tree_indoor_energy
-    periodically_resetting: true
-  christmas_energy_roofline:
-    source: sensor.roofline_lights_energy
     periodically_resetting: true
 
 template:
   - sensor:
+      # Live watts for every switch in the group. The plugs attribute maps each switch to its power
+      # sensor and season meter; the dashboards and automations read it instead of naming sensors.
+      - name: "Christmas Lights Power"
+        unique_id: christmas_lights_power
+        unit_of_measurement: "W"
+        device_class: power
+        state_class: measurement
+        state: >
+          {% set ns = namespace(w=0) %}
+          {% for sw in state_attr('group.christmas_lights', 'entity_id') or [] %}
+            {% set dev = device_entities(device_id(sw)) if device_id(sw) else [] %}
+            {% set p = dev | select('match', 'sensor\.') | select('is_state_attr', 'device_class', 'power') | first | default('sensor.' ~ sw.split('.')[1] ~ '_power') %}
+            {% set ns.w = ns.w + states(p) | float(0) %}
+          {% endfor %}
+          {{ ns.w | round(1) }}
+        attributes:
+          plugs: >
+            {% set ns = namespace(out=[]) %}
+            {% set meters = integration_entities('utility_meter') %}
+            {% for sw in state_attr('group.christmas_lights', 'entity_id') or [] %}
+              {% set obj = sw.split('.')[1] %}
+              {% set dev = device_entities(device_id(sw)) if device_id(sw) else [] %}
+              {% set p = dev | select('match', 'sensor\.') | select('is_state_attr', 'device_class', 'power') | first | default('sensor.' ~ obj ~ '_power') %}
+              {% set own = 'sensor.christmas_energy_' ~ obj %}
+              {% set on_dev = dev | select('in', meters) | list %}
+              {% set m = own if own in meters or states(own) != 'unknown' else ((on_dev | select('search', 'christmas') | list) + on_dev) | first | default(own) %}
+              {% set ns.out = ns.out + [{'switch': sw, 'name': state_attr(sw, 'friendly_name') or obj, 'power': p, 'meter': m}] %}
+            {% endfor %}
+            {{ ns.out }}
+
       - name: "Christmas Energy Total"
         unique_id: christmas_energy_total
         unit_of_measurement: "kWh"
         device_class: energy
         state_class: total
         availability: >
-          {{ has_value('sensor.christmas_energy_tree_left')
-             and has_value('sensor.christmas_energy_tree_right')
-             and has_value('sensor.christmas_energy_tree_indoor')
-             and has_value('sensor.christmas_energy_roofline') }}
+          {{ (state_attr('sensor.christmas_lights_power', 'plugs') or []) | map(attribute='meter') | select('has_value') | list | count > 0 }}
         state: >
-          {{ (states('sensor.christmas_energy_tree_left') | float
-              + states('sensor.christmas_energy_tree_right') | float
-              + states('sensor.christmas_energy_tree_indoor') | float
-              + states('sensor.christmas_energy_roofline') | float) | round(3) }}
+          {% set ns = namespace(k=0) %}
+          {% for m in (state_attr('sensor.christmas_lights_power', 'plugs') or []) | map(attribute='meter') | select('has_value') %}
+            {% set ns.k = ns.k + states(m) | float(0) %}
+          {% endfor %}
+          {{ ns.k | round(3) }}
+
       - name: "Christmas Energy Cost"
         unique_id: christmas_energy_cost
         unit_of_measurement: "USD"
@@ -71,50 +130,42 @@ template:
 automation:
   - id: christmas_lights_schedule
     alias: "Christmas Lights Schedule"
-    description: "On 4 pm to 8 am. Re-applies the right state after a restart."
+    description: "On and off at the Christmas Lights On and Off times. Re-applies the right state after a restart."
     triggers:
       - trigger: time
-        at: "16:00:00"
+        at: input_datetime.christmas_lights_on
       - trigger: time
-        at: "08:00:00"
+        at: input_datetime.christmas_lights_off
       - trigger: homeassistant
         event: start
     actions:
       - choose:
           - conditions:
               - condition: time
-                after: "16:00:00"
-                before: "08:00:00"
+                after: input_datetime.christmas_lights_on
+                before: input_datetime.christmas_lights_off
             sequence:
               - action: switch.turn_on
                 target:
-                  entity_id:
-                    - switch.tree_left
-                    - switch.tree_right
-                    - switch.tree_indoor
-                    - switch.roofline_lights
+                  entity_id: group.christmas_lights
         default:
           - action: switch.turn_off
             target:
-              entity_id:
-                - switch.tree_left
-                - switch.tree_right
-                - switch.tree_indoor
-                - switch.roofline_lights
+              entity_id: group.christmas_lights
 
   - id: christmas_lights_power_check
     alias: "Christmas Lights Power Check"
-    description: "Notify when a plug is on but draws under 1 W, or is offline at 4:05 pm."
+    description: "Notify when a plug is on but draws under 1 W for 5 minutes, or is offline 5 minutes after the lights come on."
     triggers:
       - trigger: time
-        at: "16:05:00"
-      - trigger: numeric_state
-        entity_id:
-          - sensor.tree_left_power
-          - sensor.tree_right_power
-          - sensor.tree_indoor_power
-          - sensor.roofline_lights_power
-        below: 1
+        at:
+          entity_id: input_datetime.christmas_lights_on
+          offset: "00:05:00"
+      - trigger: template
+        value_template: >
+          {{ (state_attr('sensor.christmas_lights_power', 'plugs') or [])
+             | selectattr('switch', 'is_state', 'on') | map(attribute='power')
+             | map('states') | map('float', -1) | select('lt', 1) | list | count > 0 }}
         for: "00:05:00"
     conditions:
       - condition: state
@@ -124,11 +175,11 @@ automation:
       - variables:
           problems: >
             {% set ns = namespace(bad=[]) %}
-            {% for x, name in [('tree_left', 'Left tree'), ('tree_right', 'Right tree'), ('tree_indoor', 'Indoor tree'), ('roofline_lights', 'Roofline')] %}
-              {% set sw = states('switch.' ~ x) %}
-              {% set w = states('sensor.' ~ x ~ '_power') | float(-1) %}
-              {% if sw in ['unavailable', 'unknown'] %}{% set ns.bad = ns.bad + [name ~ ' plug is offline'] %}
-              {% elif sw == 'on' and w < 1 %}{% set ns.bad = ns.bad + [name ~ ' is on but not drawing power'] %}{% endif %}
+            {% for p in state_attr('sensor.christmas_lights_power', 'plugs') or [] %}
+              {% set sw = states(p.switch) %}
+              {% set w = states(p.power) | float(-1) %}
+              {% if sw in ['unavailable', 'unknown'] %}{% set ns.bad = ns.bad + [p.name ~ ' plug is offline'] %}
+              {% elif sw == 'on' and w < 1 %}{% set ns.bad = ns.bad + [p.name ~ ' is on but not drawing power'] %}{% endif %}
             {% endfor %}
             {{ ns.bad | join('. ') }}
       - condition: template
@@ -152,18 +203,16 @@ automation:
           entity_id: automation.christmas_lights_schedule
       - action: switch.turn_off
         target:
-          entity_id:
-            - switch.tree_left
-            - switch.tree_right
-            - switch.tree_indoor
-            - switch.roofline_lights
+          entity_id: group.christmas_lights
       - action: notify.mobile_app_your_phone
         data:
           title: "Christmas lights season over"
           message: >
-            {% if has_value('sensor.christmas_energy_total') and has_value('sensor.christmas_energy_cost') %}Season
+            {% set cur = state_attr('sensor.christmas_energy_cost', 'unit_of_measurement') or 'USD' %}
+            {% set sym = {'USD': '$', 'CAD': '$', 'AUD': '$', 'NZD': '$', 'GBP': '£', 'EUR': '€', 'JPY': '¥', 'INR': '₹'} %}
+            {% if has_value('sensor.christmas_energy_total') and has_value('sensor.christmas_energy_cost') %}{% set c = '%.2f' | format(states('sensor.christmas_energy_cost') | float) %}Season
             total: {{ states('sensor.christmas_energy_total') | float | round(1) }} kWh,
-            ${{ '%.2f' | format(states('sensor.christmas_energy_cost') | float) }}.{% else %}Schedule disabled.{% endif %}
+            {{ (sym[cur] ~ c) if cur in sym else (c ~ ' ' ~ cur) }}.{% else %}Schedule disabled.{% endif %}
 
   - id: christmas_energy_reset
     alias: "Christmas Energy Reset"
@@ -176,10 +225,8 @@ automation:
     actions:
       - action: utility_meter.calibrate
         target:
-          entity_id:
-            - sensor.christmas_energy_tree_left
-            - sensor.christmas_energy_tree_right
-            - sensor.christmas_energy_tree_indoor
-            - sensor.christmas_energy_roofline
+          entity_id: >
+            {{ (state_attr('sensor.christmas_lights_power', 'plugs') or []) | map(attribute='meter')
+               | select('in', integration_entities('utility_meter')) | list }}
         data:
           value: "0"

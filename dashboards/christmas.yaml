@@ -9,9 +9,12 @@
 # for the music section. The header scene is drawn by scripts/christmas_scene.py, which rewrites the
 # url(...) between the scene:begin and scene:end comments: edit the drawing there.
 #
-# Displays: Indoor Tree (switch.tree_indoor), Roofline (switch.roofline_lights),
-#   Tree Left (switch.tree_left), Tree Right (switch.tree_right). Rename them to match yours.
-# Schedule: automation.christmas_lights_schedule (4 pm on, 8 am off). Season end January 6.
+# Your plugs: list their switches in group.christmas_lights (packages/christmas_energy.yaml). Everything
+# here reads that group, except the four light tiles: change each tile's `entity:` (and its name) to one
+# of your switches, and delete the tiles you don't need. The header scene's lights follow the group's
+# order: 1st roofline, 2nd window tree, 3rd and 4th yard trees.
+# Schedule: automation.christmas_lights_schedule, at the Christmas Lights On / Off times. Season end January 6.
+# Costs show in the currency set on sensor.christmas_energy_cost.
 
 title: "Christmas"
 views:
@@ -31,21 +34,25 @@ views:
           - type: markdown
             content: >
               {% set t = now().date() %}{% set xmas = strptime(t.year ~ '-12-25', '%Y-%m-%d').date() %}
-              {% set ns = namespace(on=0) %}
-              {% for s in ['switch.tree_indoor','switch.roofline_lights','switch.tree_left','switch.tree_right'] %}{% if is_state(s,'on') %}{% set ns.on = ns.on + 1 %}{% endif %}{% endfor %}
+              {% set g = state_attr('group.christmas_lights', 'entity_id') or [] %}
+              {% set ns = namespace(on=g | select('is_state', 'on') | list | count) %}
               {% set y = t.year + (1 if t.month > 1 else 0) %}{% set left = (strptime(y ~ '-01-06', '%Y-%m-%d').date() - t).days %}
 
               # {% if t.month == 12 and t.day == 25 %}Merry Christmas!{% elif t.month == 12 and t.day == 24 %}It's Christmas Eve!{% elif t < xmas and t.month >= 11 %}{{ (xmas - t).days }} {{ 'sleep' if (xmas - t).days == 1 else 'sleeps' }} till Christmas{% else %}Happy Holidays!{% endif %}
 
-              {{ ns.on }} of 4 displays lit{% if 0 <= left < 70 %} · season ends Jan 6{% endif %}
+              {{ ns.on }} of {{ g | count }} displays lit{% if 0 <= left < 70 %} · season ends Jan 6{% endif %}
             card_mod:
               style:
                 .: |
                   {% set on = 'on' %}
-                  {% set lr_on = is_state('switch.tree_indoor', on) %}
-                  {% set h_on = is_state('switch.roofline_lights', on) %}
-                  {% set gl_on = is_state('switch.tree_left', on) %}
-                  {% set gr_on = is_state('switch.tree_right', on) %}
+                  {% set g = state_attr('group.christmas_lights', 'entity_id') or [] %}
+                  {% set any_on = is_state('group.christmas_lights', on) %}
+                  {# Scene lights follow the group's order: 1st roofline, 2nd window tree, 3rd and 4th yard trees.
+                     A part with no plug of its own lights up while any plug is on. #}
+                  {% set h_on = is_state(g[0], on) if g | count > 0 else any_on %}
+                  {% set lr_on = is_state(g[1], on) if g | count > 1 else any_on %}
+                  {% set gl_on = is_state(g[2], on) if g | count > 2 else any_on %}
+                  {% set gr_on = is_state(g[3], on) if g | count > 3 else any_on %}
                   {% set off = '%23455a64' %}
                   {% set lr = '%23ffe082' if lr_on else off %}
                   {% set win = '%23ffcc80' if lr_on else '%23263238' %}
@@ -132,11 +139,7 @@ views:
                   action: perform-action
                   perform_action: switch.turn_on
                   target:
-                    entity_id:
-                      - switch.tree_indoor
-                      - switch.roofline_lights
-                      - switch.tree_left
-                      - switch.tree_right
+                    entity_id: group.christmas_lights
                 card_mod:
                   style: |
                     ha-card {
@@ -156,11 +159,7 @@ views:
                   action: perform-action
                   perform_action: switch.turn_off
                   target:
-                    entity_id:
-                      - switch.tree_indoor
-                      - switch.roofline_lights
-                      - switch.tree_left
-                      - switch.tree_right
+                    entity_id: group.christmas_lights
                 card_mod:
                   style: |
                     ha-card {
@@ -193,16 +192,16 @@ views:
                 primary: "Indoor Tree"
                 secondary: >
                   {% set s = states(entity) %}
-                  {% set w = 'sensor.tree_indoor_power' %}
+                  {% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
                   {% if s in ['unavailable','unknown'] %}Plug offline
                   {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
                   {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
                 icon: mdi:pine-tree
-                # xmas-icon: tree switch.tree_indoor
-                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Ccircle cx=%2732%27 cy=%279%27 r=%279%27 fill=%27%23ffd54f%27 opacity=%27.25%27/%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%232e7d32%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%23ffd54f%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%274.680000000000001%27 fill=%27%23ff5252%27 opacity=%27.22%27/%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23ff5252%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%274.680000000000001%27 fill=%27%23ffd54f%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23ffd54f%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%274.680000000000001%27 fill=%27%2340c4ff%27 opacity=%27.22%27/%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%2340c4ff%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%274.680000000000001%27 fill=%27%23e040fb%27 opacity=%27.22%27/%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23e040fb%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%274.680000000000001%27 fill=%27%23ff5252%27 opacity=%27.22%27/%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23ff5252%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%274.680000000000001%27 fill=%27%23ffd54f%27 opacity=%27.22%27/%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23ffd54f%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%2340c4ff%27 opacity=%27.22%27/%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%2340c4ff%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23e040fb%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23e040fb%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%274.680000000000001%27 fill=%27%23ff5252%27 opacity=%27.22%27/%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23ff5252%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%23ffd54f%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270s%27 repeatCount=%27indefinite%27/%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' if is_state('switch.tree_indoor', 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%231e3a24%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%235f6a6e%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%236b6b4a%27%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' }}"
+                # xmas-icon: tree entity
+                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Ccircle cx=%2732%27 cy=%279%27 r=%279%27 fill=%27%23ffd54f%27 opacity=%27.25%27/%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%232e7d32%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%23ffd54f%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%274.680000000000001%27 fill=%27%23ff5252%27 opacity=%27.22%27/%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23ff5252%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%274.680000000000001%27 fill=%27%23ffd54f%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23ffd54f%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%274.680000000000001%27 fill=%27%2340c4ff%27 opacity=%27.22%27/%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%2340c4ff%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%274.680000000000001%27 fill=%27%23e040fb%27 opacity=%27.22%27/%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23e040fb%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%274.680000000000001%27 fill=%27%23ff5252%27 opacity=%27.22%27/%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23ff5252%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%274.680000000000001%27 fill=%27%23ffd54f%27 opacity=%27.22%27/%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23ffd54f%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%2340c4ff%27 opacity=%27.22%27/%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%2340c4ff%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23e040fb%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23e040fb%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%274.680000000000001%27 fill=%27%23ff5252%27 opacity=%27.22%27/%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23ff5252%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%23ffd54f%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270s%27 repeatCount=%27indefinite%27/%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' if is_state(entity, 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%231e3a24%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%235f6a6e%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%236b6b4a%27%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' }}"
                 icon_color: >
-                  {% set s = states('switch.tree_indoor') %}
-                  {% if s == 'on' and states('sensor.tree_indoor_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                  {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+                  {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
                 layout: vertical
                 tap_action:
                   action: toggle
@@ -221,16 +220,16 @@ views:
                 primary: "Roofline"
                 secondary: >
                   {% set s = states(entity) %}
-                  {% set w = 'sensor.roofline_lights_power' %}
+                  {% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
                   {% if s in ['unavailable','unknown'] %}Plug offline
                   {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
                   {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
                 icon: mdi:string-lights
-                # xmas-icon: c9 switch.roofline_lights
-                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cg transform=%27translate(0 10)%27%3E%3Cpath d=%27M2,14 Q17,30 32,14 Q47,30 62,14%27 fill=%27none%27 stroke=%27%232e7d32%27 stroke-width=%272.4%27/%3E%3Cellipse cx=%279%27 cy=%2735%27 rx=%277%27 ry=%2710%27 fill=%27%23ff1744%27 opacity=%27.18%27/%3E%3Crect x=%276%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M4,27 Q9,51 14,27 Z%27 fill=%27%23ff1744%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.5s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%277.4%27 cy=%2733%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3Cellipse cx=%2724%27 cy=%2737%27 rx=%277%27 ry=%2710%27 fill=%27%23fff3c4%27 opacity=%27.18%27/%3E%3Crect x=%2721%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M19,29 Q24,53 29,29 Z%27 fill=%27%23fff3c4%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.85s%27 begin=%270.3s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%2722.4%27 cy=%2735%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3Cellipse cx=%2740%27 cy=%2737%27 rx=%277%27 ry=%2710%27 fill=%27%23ff1744%27 opacity=%27.18%27/%3E%3Crect x=%2737%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M35,29 Q40,53 45,29 Z%27 fill=%27%23ff1744%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270.6s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%2738.4%27 cy=%2735%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3Cellipse cx=%2755%27 cy=%2735%27 rx=%277%27 ry=%2710%27 fill=%27%23fff3c4%27 opacity=%27.18%27/%3E%3Crect x=%2752%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M50,27 Q55,51 60,27 Z%27 fill=%27%23fff3c4%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.55s%27 begin=%270.8999999999999999s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%2753.4%27 cy=%2733%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3C/g%3E%3C/g%3E%3C/svg%3E' if is_state('switch.roofline_lights', 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cg transform=%27translate(0 10)%27%3E%3Cpath d=%27M2,14 Q17,30 32,14 Q47,30 62,14%27 fill=%27none%27 stroke=%27%232e7d32%27 stroke-width=%272.4%27/%3E%3Crect x=%276%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M4,27 Q9,51 14,27 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3Crect x=%2721%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M19,29 Q24,53 29,29 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3Crect x=%2737%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M35,29 Q40,53 45,29 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3Crect x=%2752%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M50,27 Q55,51 60,27 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3C/g%3E%3C/g%3E%3C/svg%3E' }}"
+                # xmas-icon: c9 entity
+                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cg transform=%27translate(0 10)%27%3E%3Cpath d=%27M2,14 Q17,30 32,14 Q47,30 62,14%27 fill=%27none%27 stroke=%27%232e7d32%27 stroke-width=%272.4%27/%3E%3Cellipse cx=%279%27 cy=%2735%27 rx=%277%27 ry=%2710%27 fill=%27%23ff1744%27 opacity=%27.18%27/%3E%3Crect x=%276%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M4,27 Q9,51 14,27 Z%27 fill=%27%23ff1744%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.5s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%277.4%27 cy=%2733%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3Cellipse cx=%2724%27 cy=%2737%27 rx=%277%27 ry=%2710%27 fill=%27%23fff3c4%27 opacity=%27.18%27/%3E%3Crect x=%2721%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M19,29 Q24,53 29,29 Z%27 fill=%27%23fff3c4%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.85s%27 begin=%270.3s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%2722.4%27 cy=%2735%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3Cellipse cx=%2740%27 cy=%2737%27 rx=%277%27 ry=%2710%27 fill=%27%23ff1744%27 opacity=%27.18%27/%3E%3Crect x=%2737%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M35,29 Q40,53 45,29 Z%27 fill=%27%23ff1744%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270.6s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%2738.4%27 cy=%2735%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3Cellipse cx=%2755%27 cy=%2735%27 rx=%277%27 ry=%2710%27 fill=%27%23fff3c4%27 opacity=%27.18%27/%3E%3Crect x=%2752%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M50,27 Q55,51 60,27 Z%27 fill=%27%23fff3c4%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.55s%27 begin=%270.8999999999999999s%27 repeatCount=%27indefinite%27/%3E%3C/path%3E%3Cellipse cx=%2753.4%27 cy=%2733%27 rx=%271.3%27 ry=%274%27 fill=%27%23fff%27 opacity=%27.6%27/%3E%3C/g%3E%3C/g%3E%3C/svg%3E' if is_state(entity, 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cg transform=%27translate(0 10)%27%3E%3Cpath d=%27M2,14 Q17,30 32,14 Q47,30 62,14%27 fill=%27none%27 stroke=%27%232e7d32%27 stroke-width=%272.4%27/%3E%3Crect x=%276%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M4,27 Q9,51 14,27 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3Crect x=%2721%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M19,29 Q24,53 29,29 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3Crect x=%2737%27 y=%2723%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M35,29 Q40,53 45,29 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3Crect x=%2752%27 y=%2721%27 width=%276%27 height=%275%27 rx=%271%27 fill=%27%238d9a9f%27/%3E%3Cpath d=%27M50,27 Q55,51 60,27 Z%27 fill=%27%23546e7a%27%3E%3C/path%3E%3C/g%3E%3C/g%3E%3C/svg%3E' }}"
                 icon_color: >
-                  {% set s = states('switch.roofline_lights') %}
-                  {% if s == 'on' and states('sensor.roofline_lights_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                  {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+                  {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
                 layout: vertical
                 tap_action:
                   action: toggle
@@ -251,16 +250,16 @@ views:
                 primary: "Tree Left"
                 secondary: >
                   {% set s = states(entity) %}
-                  {% set w = 'sensor.tree_left_power' %}
+                  {% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
                   {% if s in ['unavailable','unknown'] %}Plug offline
                   {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
                   {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
                 icon: mdi:pine-tree-variant
-                # xmas-icon: tree_warm switch.tree_left
-                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Ccircle cx=%2732%27 cy=%279%27 r=%279%27 fill=%27%23ffd54f%27 opacity=%27.25%27/%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%232e7d32%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%23ffd54f%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%23ffd54f%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270s%27 repeatCount=%27indefinite%27/%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' if is_state('switch.tree_left', 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%231e3a24%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%235f6a6e%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%236b6b4a%27%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' }}"
+                # xmas-icon: tree_warm entity
+                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Ccircle cx=%2732%27 cy=%279%27 r=%279%27 fill=%27%23ffd54f%27 opacity=%27.25%27/%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%232e7d32%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%23ffd54f%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%23ffd54f%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270s%27 repeatCount=%27indefinite%27/%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' if is_state(entity, 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%231e3a24%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%235f6a6e%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%236b6b4a%27%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' }}"
                 icon_color: >
-                  {% set s = states('switch.tree_left') %}
-                  {% if s == 'on' and states('sensor.tree_left_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                  {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+                  {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
                 layout: vertical
                 tap_action:
                   action: toggle
@@ -272,16 +271,16 @@ views:
                 primary: "Tree Right"
                 secondary: >
                   {% set s = states(entity) %}
-                  {% set w = 'sensor.tree_right_power' %}
+                  {% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
                   {% if s in ['unavailable','unknown'] %}Plug offline
                   {% elif s == 'on' and states(w) | float(-1) < 1 %}On but 0 W
                   {% else %}{{ s | title }} · {{ (states(w) | float | round(1) ~ ' W') if has_value(w) else '-- W' }}{% endif %}
                 icon: mdi:pine-tree-variant
-                # xmas-icon: tree_warm switch.tree_right
-                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Ccircle cx=%2732%27 cy=%279%27 r=%279%27 fill=%27%23ffd54f%27 opacity=%27.25%27/%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%232e7d32%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%23ffd54f%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%23ffd54f%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270s%27 repeatCount=%27indefinite%27/%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' if is_state('switch.tree_right', 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%231e3a24%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%235f6a6e%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%236b6b4a%27%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' }}"
+                # xmas-icon: tree_warm entity
+                picture: "{{ 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Ccircle cx=%2732%27 cy=%279%27 r=%279%27 fill=%27%23ffd54f%27 opacity=%27.25%27/%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%232e7d32%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%2343a047%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%23ffd54f%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.25s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.3s%27 begin=%270.5s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%274.680000000000001%27 fill=%27%23ffe082%27 opacity=%27.22%27/%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23ffe082%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%271.7000000000000002s%27 begin=%270.75s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%274.680000000000001%27 fill=%27%23fff3c4%27 opacity=%27.22%27/%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23fff3c4%27/%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.1s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%23ffd54f%27%3E%3Canimate attributeName=%27opacity%27 values=%271;.4;1%27 dur=%272.2s%27 begin=%270s%27 repeatCount=%27indefinite%27/%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' if is_state(entity, 'on') else 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Cpolygon points=%2732,8 16,30 48,30%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,18 11,44 53,44%27 fill=%27%231e3a24%27/%3E%3Cpolygon points=%2732,30 7,56 57,56%27 fill=%27%232b4a31%27/%3E%3Cpolygon points=%2732,30 7,56 20,56%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3Crect x=%2728%27 y=%2756%27 width=%278%27 height=%276%27 rx=%271%27 fill=%27%236d4c41%27/%3E%3Cpath d=%27M20,26 Q32,32 44,24 M15,40 Q32,48 49,38 M11,52 Q32,60 53,50%27 fill=%27none%27 stroke=%27%235f6a6e%27 stroke-width=%271.6%27 opacity=%27.85%27/%3E%3Cg%3E%3Ccircle cx=%2724%27 cy=%2726%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2727%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2720%27 cy=%2741%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2731%27 cy=%2744%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2744%27 cy=%2740%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2753%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2726%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2738%27 cy=%2756%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2750%27 cy=%2751%27 r=%272.6%27 fill=%27%23546e7a%27/%3E%3C/g%3E%3Cpolygon points=%2732,1 34.4,6.6 40.4,6.9 35.7,10.6 37.3,16.4 32,13 26.7,16.4 28.3,10.6 23.6,6.9 29.6,6.6%27 fill=%27%236b6b4a%27%3E%3C/polygon%3E%3C/g%3E%3C/svg%3E' }}"
                 icon_color: >
-                  {% set s = states('switch.tree_right') %}
-                  {% if s == 'on' and states('sensor.tree_right_power') | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
+                  {% set s = states(entity) %}{% set w = ((state_attr('sensor.christmas_lights_power', 'plugs') or []) | selectattr('switch', 'eq', entity) | map(attribute='power') | first) or 'sensor.none' %}
+                  {% if s == 'on' and states(w) | float(-1) < 1 %}red{% elif s == 'on' %}amber{% else %}grey{% endif %}
                 layout: vertical
                 tap_action:
                   action: toggle
@@ -315,7 +314,7 @@ views:
                 icon: mdi:clock-outline
                 icon_color: amber
                 content: >
-                  {% set h = now().hour %}{{ 'Off at 8 am' if h >= 16 or h < 8 else 'On at 4 pm' }}
+                  {% set on_s = state_attr('input_datetime.christmas_lights_on', 'timestamp') | int(0) %}{% set off_s = state_attr('input_datetime.christmas_lights_off', 'timestamp') | int(0) %}{% set n = now().hour * 3600 + now().minute * 60 %}{% set lit = (n >= on_s or n < off_s) if on_s > off_s else (on_s <= n < off_s) %}{% set t = today_at(states('input_datetime.christmas_lights_off' if lit else 'input_datetime.christmas_lights_on')) %}{{ 'Off at ' if lit else 'On at ' }}{{ t.strftime('%-I:%M %p').replace(':00', '') | lower }}
 
           # ═══════════════════════════════════════
           # CHRISTMAS MUSIC (Radio Browser stations on a Sonos)
@@ -477,10 +476,10 @@ views:
           - type: custom:mushroom-template-card
             entity: sensor.christmas_energy_cost
             primary: >
-              Season so far: {% if has_value('sensor.christmas_energy_cost') %}${{ '%.2f' | format(states('sensor.christmas_energy_cost') | float) }}{% else %}--{% endif %}
+              {% set cur = state_attr('sensor.christmas_energy_cost', 'unit_of_measurement') or 'USD' %}{% set sym = {'USD': '$', 'CAD': '$', 'AUD': '$', 'NZD': '$', 'GBP': '£', 'EUR': '€', 'JPY': '¥', 'INR': '₹'} %}Season so far: {% if has_value('sensor.christmas_energy_cost') %}{% set v = '%.2f' | format(states('sensor.christmas_energy_cost') | float) %}{{ (sym[cur] ~ v) if cur in sym else (v ~ ' ' ~ cur) }}{% else %}--{% endif %}
             secondary: >
-              {% set k = 'sensor.christmas_energy_total' %}
-              {% if has_value(k) %}{% set used = states(k) | float %}{{ '%.2f' | format(used) }} kWh{% set y = now().year + (1 if now().month > 1 else 0) %}{% set end = as_timestamp(strptime(y ~ '-01-06 08:00:00 ' ~ now().strftime('%z'), '%Y-%m-%d %H:%M:%S %z')) %}{% set left = (end - as_timestamp(now())) / 86400 %}{% set watts = states('sensor.tree_left_power') | float(0) + states('sensor.tree_right_power') | float(0) + states('sensor.tree_indoor_power') | float(0) + states('sensor.roofline_lights_power') | float(0) %}{% if watts > 0 and 0 < left < 60 %}{% set est = used + left * 16 * watts / 1000 %} · about ${{ '%.2f' | format(est * states('input_number.christmas_electricity_rate') | float(0)) }} by Jan 6{% endif %}{% else %}No reading yet{% endif %}
+              {% set cur = state_attr('sensor.christmas_energy_cost', 'unit_of_measurement') or 'USD' %}{% set sym = {'USD': '$', 'CAD': '$', 'AUD': '$', 'NZD': '$', 'GBP': '£', 'EUR': '€', 'JPY': '¥', 'INR': '₹'} %}{% set on_s = state_attr('input_datetime.christmas_lights_on', 'timestamp') | float(0) %}{% set off_s = state_attr('input_datetime.christmas_lights_off', 'timestamp') | float(0) %}{% set hrs = ((off_s - on_s) % 86400) / 3600 %}{% set rate = states('input_number.christmas_electricity_rate') | float(0) %}{% set k = 'sensor.christmas_energy_total' %}
+              {% if has_value(k) %}{% set used = states(k) | float %}{{ '%.2f' | format(used) }} kWh{% set y = now().year + (1 if now().month > 1 else 0) %}{% set end = as_timestamp(strptime(y ~ '-01-06 08:00:00 ' ~ now().strftime('%z'), '%Y-%m-%d %H:%M:%S %z')) %}{% set left = (end - as_timestamp(now())) / 86400 %}{% set watts = states('sensor.christmas_lights_power') | float(0) %}{% if watts > 0 and hrs > 0 and rate > 0 and 0 < left < 60 %}{% set est = used + left * hrs * watts / 1000 %} · about {% set v = '%.2f' | format(est * rate) %}{{ (sym[cur] ~ v) if cur in sym else (v ~ ' ' ~ cur) }} by Jan 6{% endif %}{% else %}No reading yet{% endif %}
             icon: mdi:gift
             # xmas-icon: gift
             picture: "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cg transform=%27translate(7 7) scale(.78)%27%3E%3Crect x=%278%27 y=%2726%27 width=%2748%27 height=%2732%27 rx=%273%27 fill=%27%23c62828%27/%3E%3Crect x=%275%27 y=%2718%27 width=%2754%27 height=%2711%27 rx=%273%27 fill=%27%23e53935%27/%3E%3Crect x=%2728%27 y=%2718%27 width=%278%27 height=%2740%27 fill=%27%23ffd54f%27/%3E%3Cpath d=%27M32,18 C22,4 10,10 18,17 Z M32,18 C42,4 54,10 46,17 Z%27 fill=%27%23ffd54f%27 stroke=%27%23ffb300%27 stroke-width=%271.2%27/%3E%3Ccircle cx=%2732%27 cy=%2718%27 r=%273.5%27 fill=%27%23ffb300%27/%3E%3Crect x=%278%27 y=%2729%27 width=%2748%27 height=%273%27 fill=%27%23000%27 opacity=%27.12%27/%3E%3C/g%3E%3C/svg%3E"
@@ -490,55 +489,30 @@ views:
               action: more-info
             card_mod: *tile_green
 
-          - type: custom:mushroom-chips-card
-            alignment: center
+          - type: custom:mushroom-template-card
+            entity: sensor.christmas_energy_total
+            primary: "Each display this season"
+            secondary: >
+              {% for p in state_attr('sensor.christmas_lights_power', 'plugs') or [] %}{{ p.name }} {{ ('%.2f' | format(states(p.meter) | float) ~ ' kWh') if has_value(p.meter) else '--' }}{{ ' · ' if not loop.last }}{% endfor %}
+            icon: mdi:string-lights
+            icon_color: amber
+            multiline_secondary: true
+            layout: horizontal
+            tap_action:
+              action: more-info
             card_mod: *chips_style
-            chips:
-              - type: template
-                entity: sensor.christmas_energy_tree_indoor
-                icon: mdi:pine-tree
-                icon_color: green
-                content: >
-                  Indoor {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
-                tap_action:
-                  action: more-info
-              - type: template
-                entity: sensor.christmas_energy_roofline
-                icon: mdi:string-lights
-                icon_color: amber
-                content: >
-                  Roofline {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
-                tap_action:
-                  action: more-info
-              - type: template
-                entity: sensor.christmas_energy_tree_left
-                icon: mdi:pine-tree-variant
-                icon_color: red
-                content: >
-                  Left {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
-                tap_action:
-                  action: more-info
-              - type: template
-                entity: sensor.christmas_energy_tree_right
-                icon: mdi:pine-tree-variant
-                icon_color: red
-                content: >
-                  Right {{ ('%.2f' | format(states(entity) | float) ~ ' kWh') if has_value(entity) else '--' }}
-                tap_action:
-                  action: more-info
 
           - type: custom:apexcharts-card
             graph_span: 14d
             span:
               end: day
-            stacked: true
             header:
               show: true
               title: "kWh per night (14 days)"
               show_states: false
             series:
-              - entity: sensor.christmas_energy_tree_indoor
-                name: "Indoor"
+              - entity: sensor.christmas_energy_total
+                name: "All displays"
                 type: column
                 color: "#43A047"
                 show: &noleg
@@ -546,24 +520,6 @@ views:
                 group_by: &daily
                   func: diff
                   duration: 1d
-              - entity: sensor.christmas_energy_roofline
-                name: "Roofline"
-                type: column
-                color: "#FFB300"
-                show: *noleg
-                group_by: *daily
-              - entity: sensor.christmas_energy_tree_left
-                name: "Left"
-                type: column
-                color: "#E53935"
-                show: *noleg
-                group_by: *daily
-              - entity: sensor.christmas_energy_tree_right
-                name: "Right"
-                type: column
-                color: "#B71C1C"
-                show: *noleg
-                group_by: *daily
             yaxis:
               - min: 0
                 decimals: 2
@@ -583,38 +539,14 @@ views:
               show_states: true
               colorize_states: true
             series:
-              - entity: sensor.tree_indoor_power
-                name: "Indoor"
+              - entity: sensor.christmas_lights_power
+                name: "All displays"
                 type: area
-                curve: stepline
-                show: *noleg
-                color: "#43A047"
-                opacity: 0.3
-                stroke_width: 2
-              - entity: sensor.roofline_lights_power
-                name: "Roofline"
-                type: area
-                curve: stepline
-                show: *noleg
                 color: "#FFB300"
-                opacity: 0.3
-                stroke_width: 2
-              - entity: sensor.tree_left_power
-                name: "Left"
-                type: area
                 curve: stepline
-                show: *noleg
-                color: "#E53935"
                 opacity: 0.3
                 stroke_width: 2
-              - entity: sensor.tree_right_power
-                name: "Right"
-                type: area
-                curve: stepline
                 show: *noleg
-                color: "#B71C1C"
-                opacity: 0.3
-                stroke_width: 2
             yaxis:
               - min: 0
                 decimals: 0

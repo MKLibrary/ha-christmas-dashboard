@@ -129,8 +129,8 @@ def encode(svg):
 
 # ── Tile illustrations (64x64) ───────────────────────────────────────────────────────────────────
 # Used as mushroom `picture:` on the tiles. In the YAML, a comment line `# xmas-icon: <name> [entity]`
-# sits right above each `picture:` line; with an entity the picture is a template that shows the lit
-# drawing while the entity is on and the unlit one otherwise.
+# sits right above each `picture:` line; with an entity (or the word `entity` for the card's own entity)
+# the picture is a template that shows the lit drawing while the entity is on and the unlit one otherwise.
 
 TW = "<animate attributeName='opacity' values='1;.4;1' dur='{d}s' begin='{b}s' repeatCount='indefinite'/>"
 
@@ -227,7 +227,9 @@ def write_icons(src):
     def sub(m):
         name, ent, ind = m.group("name"), m.group("ent"), m.group("ind")
         if ent:
-            pic = f"\"{{{{ '{icon_uri(name, True)}' if is_state('{ent}', 'on') else '{icon_uri(name, False)}' }}}}\""
+            # "entity" means the card's own entity (the tile's switch), so a tile needs one edit to rename.
+            test = "entity" if ent == "entity" else f"'{ent}'"
+            pic = f"\"{{{{ '{icon_uri(name, True)}' if is_state({test}, 'on') else '{icon_uri(name, False)}' }}}}\""
         else:
             pic = f"\"{icon_uri(name, True)}\""
         return f"{ind}# xmas-icon: {name}{' ' + ent if ent else ''}\n{ind}picture: {pic}"

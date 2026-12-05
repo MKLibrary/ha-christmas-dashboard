@@ -1,5 +1,7 @@
 # Christmas energy view using only cards that ship with Home Assistant.
 # https://github.com/MKLibrary/ha-christmas-dashboard
+# Needs only packages/christmas_energy.yaml, no HACS. Change the four light tiles' `entity:` to your
+# switches (delete extras); everything else reads group.christmas_lights.
 # Dashboard > Edit > + (new view) > three dots > Edit in YAML, then paste.
 title: "Christmas"
 path: christmas
@@ -22,12 +24,18 @@ sections:
         content: >
           {% if has_value('sensor.christmas_energy_total') %}
           {% set rate = states('input_number.christmas_electricity_rate') | float(0) %}
-          {% set watts = states('sensor.tree_left_power') | float(0) + states('sensor.tree_right_power') | float(0) + states('sensor.tree_indoor_power') | float(0) + states('sensor.roofline_lights_power') | float(0) %}
+          {% set watts = states('sensor.christmas_lights_power') | float(0) %}
+          {% set cur = state_attr('sensor.christmas_energy_cost', 'unit_of_measurement') or 'USD' %}
+          {% set sym = {'USD': '$', 'CAD': '$', 'AUD': '$', 'NZD': '$', 'GBP': '£', 'EUR': '€', 'JPY': '¥', 'INR': '₹'} %}
+          {% set on_s = state_attr('input_datetime.christmas_lights_on', 'timestamp') | float(0) %}
+          {% set off_s = state_attr('input_datetime.christmas_lights_off', 'timestamp') | float(0) %}
+          {% set hrs = ((off_s - on_s) % 86400) / 3600 %}
           {% set y = now().year + (1 if now().month > 1 else 0) %}
           {% set end = as_timestamp(strptime(y ~ '-01-06 08:00:00 ' ~ now().strftime('%z'), '%Y-%m-%d %H:%M:%S %z')) %}
           {% set left = [(end - as_timestamp(now())) / 86400, 0] | max %}
-          {% set est = states('sensor.christmas_energy_total') | float + left * 16 * watts / 1000 %}
-          {% if watts > 0 and left < 70 %}On track for about **{{ '%.1f' | format(est) }} kWh** and **${{ '%.2f' | format(est * rate) }}** by January 6.{% else %}The projection appears while the lights are on.{% endif %}
+          {% set est = states('sensor.christmas_energy_total') | float + left * hrs * watts / 1000 %}
+          {% set v = '%.2f' | format(est * rate) %}
+          {% if hrs == 0 %}Set Christmas Lights On and Off to see the projection.{% elif watts > 0 and left < 70 %}On track for about **{{ '%.1f' | format(est) }} kWh**{% if rate > 0 %} and **{{ (sym[cur] ~ v) if cur in sym else (v ~ ' ' ~ cur) }}**{% endif %} by January 6, at {{ hrs | round(1) }} hours a night.{% else %}The projection appears while the lights are on.{% endif %}
           {% else %}Waiting for the first reading.{% endif %}
       - type: tile
         entity: input_number.christmas_electricity_rate
@@ -37,52 +45,48 @@ sections:
       - type: heading
         heading: "Lights"
         icon: mdi:pine-tree
-      - type: tile
-        entity: switch.tree_left
-        name: "Left"
-        features:
-          - type: toggle
-      - type: tile
-        entity: sensor.tree_left_power
-        name: "Left watts"
-      - type: tile
-        entity: switch.tree_right
-        name: "Right"
-        features:
-          - type: toggle
-      - type: tile
-        entity: sensor.tree_right_power
-        name: "Right watts"
-      - type: tile
-        entity: switch.tree_indoor
-        name: "Indoor"
-        features:
-          - type: toggle
-      - type: tile
-        entity: sensor.tree_indoor_power
-        name: "Indoor watts"
+      # One tile per display: change entity: to each of your switches (the same ones as group.christmas_lights).
       - type: tile
         entity: switch.roofline_lights
-        name: "Roofline"
         features:
           - type: toggle
       - type: tile
-        entity: sensor.roofline_lights_power
-        name: "Roofline watts"
+        entity: switch.tree_indoor
+        features:
+          - type: toggle
+      - type: tile
+        entity: switch.tree_left
+        features:
+          - type: toggle
+      - type: tile
+        entity: switch.tree_right
+        features:
+          - type: toggle
+      - type: markdown
+        content: >
+          {% for p in state_attr('sensor.christmas_lights_power', 'plugs') or [] %}
+          **{{ p.name }}**: {{ (states(p.power) | float | round(1) ~ ' W') if has_value(p.power) else '-- W' }},
+          {{ ('%.2f' | format(states(p.meter) | float) ~ ' kWh') if has_value(p.meter) else '-- kWh' }} this season
+          {% endfor %}
+      - type: tile
+        entity: input_datetime.christmas_lights_on
+        name: "On at"
+      - type: tile
+        entity: input_datetime.christmas_lights_off
+        name: "Off at"
+      - type: tile
+        entity: automation.christmas_lights_schedule
+        name: "Schedule"
+        features:
+          - type: toggle
   - type: grid
     cards:
       - type: history-graph
         title: "Power, last 24 hours"
         hours_to_show: 24
         entities:
-          - entity: sensor.tree_left_power
-            name: "Left"
-          - entity: sensor.tree_right_power
-            name: "Right"
-          - entity: sensor.tree_indoor_power
-            name: "Indoor"
-          - entity: sensor.roofline_lights_power
-            name: "Roofline"
+          - entity: sensor.christmas_lights_power
+            name: "All displays"
       - type: statistics-graph
         title: "kWh per day"
         chart_type: bar
@@ -91,11 +95,5 @@ sections:
         stat_types:
           - change
         entities:
-          - entity: sensor.christmas_energy_tree_left
-            name: "Left"
-          - entity: sensor.christmas_energy_tree_right
-            name: "Right"
-          - entity: sensor.christmas_energy_tree_indoor
-            name: "Indoor"
-          - entity: sensor.christmas_energy_roofline
-            name: "Roofline"
+          - entity: sensor.christmas_energy_total
+            name: "All displays"
